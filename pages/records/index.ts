@@ -21,6 +21,14 @@ const TAB_FIELD: Record<TabKey, string> = {
   cost: 'costRecords'
 };
 
+/** Tab 中文名：页头显示「车名 · 支出」，让用户一眼知道在看什么 */
+const TAB_LABEL: Record<TabKey, string> = {
+  fuel: '加油',
+  maintain: '保养',
+  repair: '维修',
+  cost: '支出'
+};
+
 Page({
   data: {
     carId: '',
@@ -33,7 +41,11 @@ Page({
     hasMore: false,
     total: 0,
     /** 接力带来的筛选说明（空字符串表示未筛选） */
-    filterText: ''
+    filterText: '',
+    /** 页头上下文：车名 · Tab（空表示未指定车） */
+    headerText: '',
+    /** 接力带了车 id 但库里没有这辆车 */
+    carMissing: false
   },
   onLoad(options: Record<string, string>) {
     // 三层兜底：URL → handoff.query → handoff.payload（平台不保证 query 送达）
@@ -96,7 +108,22 @@ Page({
     const energyType = car?.energyType || 'fuel';
     const recordNoun =
       energyType === 'ev' ? '充电' : energyType === 'hybrid' ? '加油/充电' : '加油';
-    this.setData({ carId, activeTab: tab, recordNoun, filterText });
+
+    /**
+     * 页头上下文 + 车不存在时的兜底。
+     *
+     * 只给一张空列表，看起来就是「空白页」（评测报的 page_render 未通过就是这个）；
+     * 所以带车名进页面时必须把车名显示出来，车找不到时给出回「我的车辆」的出口。
+     */
+    const carMissing = !!carId && !car;
+    this.setData({
+      carId,
+      activeTab: tab,
+      recordNoun,
+      filterText,
+      headerText: car ? `${car.name} · ${TAB_LABEL[tab as TabKey]}` : '',
+      carMissing
+    });
   },
 
   /** 清掉接力带来的筛选，回到这辆车的全部记录 */
@@ -104,6 +131,11 @@ Page({
     (this as any)._filter = {};
     this.setData({ filterText: '' });
     this.load();
+  },
+
+  /** 车找不到时的出口：回「我的车辆」让用户选一辆 */
+  onGoCars() {
+    wx.switchTab({ url: '/pages/index/index' });
   },
   onShow() {
     this.load();

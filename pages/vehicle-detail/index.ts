@@ -86,16 +86,33 @@ Page({
     maintainProgress: [] as MaintainProgressView[],
     fabOpen: false,
     /** 概览页跳转时指定要滚动到的区块，消费后立即清空 */
-    targetSection: ''
+    targetSection: '',
+    /** 接力意图提示（新增 / 改名 / 改里程后进详情页） */
+    agentTip: ''
   },
   onLoad(options: Record<string, string>) {
     // 三层兜底：URL → handoff.query → handoff.payload（query 不保证送达）
     const { params: q, fromAgent } = resolveAgentParams(this, options);
+
+    // 加车/改名/改里程后落到详情页：先说一句「刚做了什么」，
+    // 否则用户看到普通详情页会以为「刚才那步没生效」
+    const intent = q.intent || '';
+    const changed = (q.changed || '').slice(0, 40);
+    const agentTip =
+      intent === 'add'
+        ? '这辆车刚加进车库，往下滑可以记第一笔'
+        : intent === 'rename' || intent === 'update'
+          ? changed
+            ? `已更新：${changed}`
+            : '车辆信息已更新'
+          : '';
+
     this.setData({
       // handoff 的 query 由开发者 encode，平台不会自动 decode，这里必须自己解
       carId: q.id ? decodeURIComponent(q.id) : '',
       // 概览页跳转时带 section，进入后滚动到对应区块
       targetSection: q.section || '',
+      agentTip,
       fromAgent
     });
   },

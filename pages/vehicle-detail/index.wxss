@@ -401,3 +401,13 @@
   font-size: 22rpx;
   color: var(--color-text-2);
 }
+
+/* 接力意图提示：新增 / 改名 / 改里程后先进来看这一句 */
+.agent-tip {
+  margin-top: 12rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--color-primary-light);
+  font-size: 24rpx;
+  color: var(--color-primary);
+}

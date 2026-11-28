@@ -1,5 +1,13 @@
 <page-meta page-style="{{pageStyle}}" />
 <view class="page">
+  <!-- 页头：车名 · Tab。只给一张空列表会像「空白页」，先说清在看谁 -->
+  <view wx:if="{{headerText}}" class="page-header">{{headerText}}</view>
+
+  <!-- 车找不到：给回「我的车辆」的出口，而不是一屏空白 -->
+  <view wx:if="{{carMissing}}" class="missing-bar" hover-class="hover-dim" bindtap="onGoCars">
+    没找到这辆车，去「我的车辆」看看 ›
+  </view>
+
   <!-- 接力筛选条：AI 带过来的车/类别/区间，让用户知道「现在是筛过的」 -->
   <view wx:if="{{filterText}}" class="filter-bar">
     <text class="filter-text">筛选：{{filterText}}</text>

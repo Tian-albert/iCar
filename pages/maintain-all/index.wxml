@@ -1,5 +1,8 @@
 <page-meta page-style="{{pageStyle}}" />
 <view class="page">
+  <!-- 接力定位说明：只看某车 / 这车没有你要的那一项 -->
+  <view wx:if="{{focusHint}}" class="focus-hint">{{focusHint}}</view>
+
   <!-- 筛选：默认只看需要处理的 -->
   <view class="chips">
     <view

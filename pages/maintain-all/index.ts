@@ -41,7 +41,9 @@ Page({
     allTotal: 0,
     loaded: false,
     /** 接力指定的保养项（匹配到的那条会高亮） */
-    focusKey: ''
+    focusKey: '',
+    /** 接力定位提示：只看某车 / 没有这一项时的说明 */
+    focusHint: ''
   },
 
   onLoad(options: Record<string, string>) {
@@ -99,17 +101,32 @@ Page({
     });
 
     /**
-     * 接力指定了某一项（「机油还能跑多少公里」）：切到「全部」视图并滚到该项。
-     *
-     * 默认是「待处理」视图，正常项不渲染——不切视图就会定位到不存在的节点。
+     * 接力进入时（带 carId 或 itemName）：
+     *   ① 只显示这辆车 —— 「查小鹏 P7 保养项」不该给全车列表；
+     *   ② 切到「全部」视图 —— 默认「待处理」不渲染正常项，看不到剩余量；
+     *   ③ 指定的项找不到时，说清「这车没有它」，并列出实际有的项。
      */
     const focusName = (this as any)._focusName as string;
     const focusCar = (this as any)._focusCar as string;
+    let viewGroups = groups;
+    let focusHint = '';
     let focusKey = '';
     let anchor = '';
+
+    if (focusCar) {
+      const target = groups.find(g => g.carSourceId === focusCar);
+      if (target) {
+        viewGroups = [target];
+        focusHint = `只看 ${target.carName}`;
+        if (focusName && !target.items.some(it => it.name.includes(focusName) || focusName.includes(it.name))) {
+          const names = target.items.map(it => it.name).slice(0, 5).join('、') || '（还没有配置保养项）';
+          focusHint += ` · 没有「${focusName}」，现有：${names}`;
+        }
+      }
+    }
+
     if (focusName) {
-      for (const g of groups) {
-        if (focusCar && g.carSourceId !== focusCar) continue;
+      for (const g of viewGroups) {
         const hit = g.items.find(it => it.name.includes(focusName) || focusName.includes(it.name));
         if (hit) {
           focusKey = hit.key;
@@ -117,9 +134,26 @@ Page({
           break;
         }
       }
+      // 没指定车又找不到：把全库有这项的车提示出来，别让用户以为「没有这一项」
+      if (!anchor && !focusCar) {
+        const owners = groups.filter(g => g.items.some(it => it.name.includes(focusName)));
+        focusHint = owners.length
+          ? `有「${focusName}」的是：${owners.map(g => g.carName).slice(0, 3).join('、')}`
+          : `还没有任何车配置「${focusName}」`;
+      }
     }
 
-    this.setData({ groups, pendingTotal, allTotal, loaded: true, focusKey, ...(anchor ? { filter: 'all' } : {}) });
+    // 接力进入默认「全部」：与回答口径一致（回答里会提到正常项）
+    const fromAgent = !!(focusCar || focusName);
+    this.setData({
+      groups: viewGroups,
+      pendingTotal,
+      allTotal,
+      loaded: true,
+      focusKey,
+      focusHint,
+      ...(fromAgent || anchor ? { filter: 'all' } : {})
+    });
 
     if (anchor) {
       const scroll = () => (wx as any).pageScrollTo({ selector: `#${anchor}`, duration: 300, offsetTop: -12 });

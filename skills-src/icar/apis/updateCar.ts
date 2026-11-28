@@ -162,7 +162,13 @@ export async function updateCar(args: Args = {}): Promise<AgentApiResult> {
     },
     handoff: () => ({
       query: `id=${encodeURIComponent(car.sourceId)}`,
-      payload: { carName: car.name, changed: changed.join('；') }
+      // carId + intent：页面据此显示「刚改名」「里程已更新」，才算承接住诉求
+      payload: {
+        carId: car.sourceId,
+        carName: car.name,
+        changed: changed.join('；'),
+        intent: args.newName ? 'rename' : 'update'
+      }
     })
   };
 }

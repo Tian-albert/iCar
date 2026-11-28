@@ -14,6 +14,8 @@
 <view wx:if="{{mileages === 0}}" class="mileage-hint" hover-class="hover-dim" bindtap="onEditCar">
   还没记录当前里程，点这里补上 ›
 </view>
+<!-- 加车 / 改名 / 改里程后进来：先说明刚做了什么，避免以为没生效 -->
+<view wx:if="{{agentTip}}" class="agent-tip">{{agentTip}}</view>
 <!-- 到期提醒：保险 / 年检。未设置时整行不显示，避免出现「保险 未设置」的空行 -->
 <view wx:if="{{insuranceText || inspectText}}" class="expire-row">
   <text wx:if="{{insuranceText}}" class="expire-item">保险 {{insuranceText}}</text>

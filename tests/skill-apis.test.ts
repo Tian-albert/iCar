@@ -1386,3 +1386,51 @@ describe('P2：常见问题（queryFaq）', () => {
     expect(res.structuredContent.topics).toContain('备份');
   });
 });
+
+describe('P0-2 加油单价合理性（拦住「280 元记成 9800」）', () => {
+  it('把总价当单价传进来：拒绝，并提示改用 amount', async () => {
+    const { addRefuel } = loadApis();
+    const res = await addRefuel({ volume: 35, unitPrice: 280 });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('单价');
+    expect(res.content[0].text).toContain('amount');
+  });
+
+  it('正常单价照常通过（7.85 × 45 ≈ 353，说 344 只差 2.6%）', async () => {
+    const { addRefuel } = loadApis();
+    const res = await addRefuel({ volume: 45, unitPrice: 7.85, amount: 344 });
+    expect(res.isError).toBe(false);
+  });
+
+  it('单价与总价差太多时先问清楚，不猜', async () => {
+    const { addRefuel } = loadApis();
+    const res = await addRefuel({ volume: 40, unitPrice: 8, amount: 800 });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('确认');
+  });
+
+  it('单笔金额过万基本是口误', async () => {
+    const { addRefuel } = loadApis();
+    const res = await addRefuel({ volume: 40, amount: 9800 });
+    expect(res.isError).toBe(true);
+  });
+});
+
+describe('P0-4 加车/改名的接力 payload 带 carId 与 intent', () => {
+  it('addCar：payload 有 carId + intent=add', async () => {
+    const { addCar } = loadApis();
+    const res = await addCar({ name: '测试车 A', energyType: 'fuel' });
+    const { payload } = res.handoff({ result: res } as any);
+    expect(payload.carId).toBeTruthy();
+    expect(payload.intent).toBe('add');
+  });
+
+  it('updateCar 改名：payload 有 carId + intent=rename + changed', async () => {
+    const { updateCar } = loadApis();
+    const res = await updateCar({ carName: '我的 CRV', newName: '老王的 CRV' });
+    const { payload } = res.handoff({ result: res } as any);
+    expect(payload.carId).toBeTruthy();
+    expect(payload.intent).toBe('rename');
+    expect(payload.changed).toContain('名称');
+  });
+});

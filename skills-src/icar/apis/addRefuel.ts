@@ -123,6 +123,56 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
     };
   }
 
+  /**
+   * 单价合理性：把「总价」当单价是最常见的错传。
+   *
+   * 实测踩过：用户说「加了 35 升，花了 280」，模型传 unitPrice=280、volume=35，
+   * 于是记成 280×35 = 9800 元——金额错了整整 35 倍，而且不会触发任何上限校验。
+   */
+  const MAX_UNIT_PRICE = 20; // 元/升（家用车 6~10 元/升，超跑也就 15 上下）
+  if (hasPrice && unitPrice > MAX_UNIT_PRICE) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text:
+            `单价 ${unitPrice} 元/升 明显偏高（家用车一般 6~10 元/升）。` +
+            `是不是把「总金额」当成单价了？如果这次一共花了 ${unitPrice} 元，请改用 amount 传总价，volume 照常传升数。`
+        }
+      ]
+    };
+  }
+  // 单价与总价同时给：两者必须自洽，否则先问清楚，别猜
+  if (hasPrice && hasAmount) {
+    const expected = unitPrice * volume;
+    if (Math.abs(amountIn - expected) / expected > 0.2) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text:
+              `单价 ${unitPrice} × ${volume} 升 ≈ ${expected.toFixed(2)} 元，与你说的 ${amountIn} 元差得比较多。` +
+              `先跟用户确认到底哪个对，再记——记错了油耗和支出都会跟着错。`
+          }
+        ]
+      };
+    }
+  }
+  // 单笔金额上限：加满 100 升也就 800 元左右，上万基本是口误
+  if (hasAmount && amountIn > 5000) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: `金额 ${amountIn} 元超出合理范围（单次加油一般不超过 5000 元）。请跟用户确认是不是多打了一位数。`
+        }
+      ]
+    };
+  }
+
   const cars = readCars();
   if (!cars.length) {
     return {

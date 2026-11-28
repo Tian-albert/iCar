@@ -187,3 +187,13 @@
   background: var(--color-primary-light);
   border-radius: 12rpx;
 }
+
+/* 接力定位说明：只看某车 / 该项不存在时的说明，避免用户以为页面给错了 */
+.focus-hint {
+  margin-bottom: 16rpx;
+  padding: 10rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--color-primary-light);
+  font-size: 24rpx;
+  color: var(--color-primary);
+}

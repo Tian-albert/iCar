@@ -111,3 +111,37 @@ describe('保险 / 年检到期在详情页可见', () => {
     expect(ts).toContain('expireTextOf');
   });
 });
+
+describe('第五轮修复：保养聚焦与记录页上下文', () => {
+  it('保养页：接力按车过滤 + 缺项说明 + 默认全部视图', () => {
+    const ts = read('pages/maintain-all/index.ts');
+    // 只看这辆车，不再给全车列表
+    expect(ts).toContain('viewGroups = [target]');
+    // 没有这一项时说明「现有：…」
+    expect(ts).toContain('focusHint');
+    // 接力进入默认「全部」，与回答口径一致
+    expect(ts).toContain('fromAgent');
+
+    const wxml = read('pages/maintain-all/index.wxml');
+    expect(wxml).toContain('focusHint');
+  });
+
+  it('记录页：页头显示车名·Tab，车找不到时给出口', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toContain('headerText');
+    expect(ts).toContain('carMissing');
+    expect(ts).toContain('onGoCars');
+
+    const wxml = read('pages/records/index.wxml');
+    expect(wxml).toContain('page-header');
+    expect(wxml).toContain('missing-bar');
+  });
+
+  it('详情页：加车/改名后显示承接提示', () => {
+    const ts = read('pages/vehicle-detail/index.ts');
+    expect(ts).toContain('agentTip');
+    expect(ts).toContain("intent === 'add'");
+    const wxml = read('pages/vehicle-detail/index.wxml');
+    expect(wxml).toContain('agent-tip');
+  });
+});

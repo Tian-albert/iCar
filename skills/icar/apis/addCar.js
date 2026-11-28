@@ -77,7 +77,8 @@ async function addCar(args = {}) {
         },
         handoff: () => ({
             query: `id=${encodeURIComponent(car.sourceId)}`,
-            payload: { carName: car.name, energyType: car.energyType }
+            // carId 进 payload：query 万一没送达，页面靠它仍然能打开这一辆（三层兜底）
+            payload: { carId: car.sourceId, carName: car.name, energyType: car.energyType, intent: 'add' }
         })
     };
 }
