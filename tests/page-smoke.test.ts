@@ -75,6 +75,12 @@ const PAGE_CASES: PageCase[] = [
     options: d => ({ id: d.carId, section: 'maintain' })
   },
   {
+    // 分类专项页：AI 接力落点（问「今年加油花了多少」时落这里）
+    name: 'category（分类专项）',
+    path: 'pages/category/index',
+    options: () => ({ cat: '停车', rangeType: 'year', year: 2026 })
+  },
+  {
     name: 'vehicle-form（编辑）',
     path: 'pages/vehicle-form/index',
     options: d => ({ id: d.carId })

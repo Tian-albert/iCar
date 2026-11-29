@@ -328,3 +328,36 @@ describe('SKILL.md 与实现一致（2026-11-29 审稿）', () => {
     expect(maintain).toContain('`dateText`');
   });
 });
+
+describe('第七轮 UI：分类专项页 + 保养页多车对比', () => {
+  it('分类专项页已注册并渲染关键字段', () => {
+    const app = JSON.parse(require('fs').readFileSync('app.json', 'utf-8'));
+    expect(app.pages).toContain('pages/category/index');
+
+    const wxml = read('pages/category/index.wxml');
+    expect(wxml).toContain('categoryName');
+    expect(wxml).toContain('totalText');
+    expect(wxml).toContain('percentText');
+    expect(wxml).toContain('carRows');
+
+    const ts = read('pages/category/index.ts');
+    expect(ts).toContain('resolveAgentParams');
+  });
+
+  it('总览页带 cat 时转发到分类专项页（mcp 只能声明一个 landing 页）', () => {
+    const ts = read('pages/summary/index.ts');
+    expect(ts).toContain('pages/category/index');
+  });
+
+  it('保养页支持 focusCars 多车对比', () => {
+    const ts = read('pages/maintain-all/index.ts');
+    expect(ts).toContain('_focusCars');
+    expect(ts).toContain('focusCars');
+    expect(ts).toContain('对比');
+  });
+
+  it('记录页 ask=1 带 carId 时直接进记账页', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toContain('pages/entry/index?carId=');
+  });
+});

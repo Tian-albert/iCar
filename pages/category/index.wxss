@@ -1,0 +1,58 @@
+/* 分类专项页：只讲一个分类，布局照总览页的卡片风格 */
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.cat-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-text-1);
+}
+.cat-range {
+  font-size: 24rpx;
+  color: var(--color-text-3);
+}
+.per-km-line {
+  margin: -8rpx 4rpx 24rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--color-divider);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+.row-title {
+  font-size: 27rpx;
+  color: var(--color-text-1);
+}
+.row-energy {
+  margin-left: 10rpx;
+  padding: 0 8rpx;
+  border-radius: 6rpx;
+  background: var(--color-fill);
+  font-size: 18rpx;
+  line-height: 28rpx;
+  color: var(--color-text-3);
+  vertical-align: 2rpx;
+}
+.row-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+.row-amount {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+}

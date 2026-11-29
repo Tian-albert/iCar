@@ -72,10 +72,18 @@ Page({
     /**
      * 写操作接力到这里，按参数分流（mcp 里一个接口只能声明一个 landing 页）：
      *   ask=1            → 还没确定哪辆车：转「我的车辆」让用户选（不能停在记录页）
+     *   ask=1&carId=…    → 已确定车（用户补了车名）：直接进「记一笔」，别再让他选一遍
      *   go=maintain-manage → 保养项缺失：转「保养项管理」补项
      *   new=1            → 刚记完一笔：停在对应 Tab 并滚到最新一条
      */
     if (q.ask === '1') {
+      // 用户已经说了是哪辆车（车名匹配上了）→ 直接进记账页
+      const askedCar = q.carId ? decodeURIComponent(q.carId) : '';
+      if (askedCar) {
+        const tab = q.tab && ['cost', 'fuel', 'maintain'].includes(q.tab) ? q.tab : 'cost';
+        wx.redirectTo({ url: `/pages/entry/index?carId=${askedCar}&tab=${tab}` });
+        return;
+      }
       wx.switchTab({ url: '/pages/index/index' });
       return;
     }

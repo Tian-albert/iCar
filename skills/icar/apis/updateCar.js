@@ -29,7 +29,7 @@ async function updateCar(args = {}) {
     }
     const { car, reason } = (0, store_1.resolveCarStrict)(cars, args.carName || '');
     if (!car) {
-        const names = cars.map(c => c.name).join('、');
+        const names = (0, store_1.listCarNames)(cars, args.carName);
         const askHandoff = () => ({
             query: 'rangeType=all',
             payload: { carCount: cars.length, question: 'which-car', names }
@@ -40,7 +40,8 @@ async function updateCar(args = {}) {
                 content: [
                     {
                         type: 'text',
-                        text: `用户有 ${cars.length} 辆车（${names}），还没说要改哪一辆。请先问「改哪辆车」，拿到车名后再调用。`
+                        text: `你名下有 ${cars.length} 辆车（${names}），还没说要改哪一辆。` +
+                            `请先问「改哪辆车」——让用户报名字或描述，拿到车名后再调用。`
                     }
                 ],
                 handoff: askHandoff

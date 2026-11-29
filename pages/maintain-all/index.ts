@@ -54,6 +54,13 @@ Page({
     const { params: q } = resolveAgentParams(this, options);
     (this as any)._focusName = q.name ? decodeURIComponent(q.name) : '';
     (this as any)._focusCar = q.id ? decodeURIComponent(q.id) : '';
+    // 多车对比：focusCars=id1,id2,id3
+    (this as any)._focusCars = q.focusCars
+      ? decodeURIComponent(q.focusCars)
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+      : [];
   },
 
   onShow() {
@@ -110,6 +117,7 @@ Page({
      */
     const focusName = (this as any)._focusName as string;
     const focusCar = (this as any)._focusCar as string;
+    const focusCars = ((this as any)._focusCars as string[]) || [];
     let viewGroups = groups;
     let focusHint = '';
     let focusKey = '';
@@ -124,6 +132,13 @@ Page({
           const names = target.items.map(it => it.name).slice(0, 5).join('、') || '（还没有配置保养项）';
           focusHint += ` · 没有「${focusName}」，现有：${names}`;
         }
+      }
+    } else if (focusCars.length) {
+      // 多车对比：只显示被点名的那几辆
+      const picked = groups.filter(g => focusCars.includes(g.carSourceId));
+      if (picked.length) {
+        viewGroups = picked;
+        focusHint = `对比 ${picked.map(g => g.carName).join('、')}`;
       }
     }
 

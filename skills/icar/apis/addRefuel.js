@@ -147,7 +147,8 @@ async function addRefuel(args = {}) {
     // 写操作不允许静默挑车：加错车会让油耗区间与支出同时错账
     const { car, reason } = (0, store_1.resolveCarStrict)(cars, args.carName || '');
     if (!car) {
-        const names = cars.map(c => c.name).join('、');
+        // 最多列 3 辆：车多时全列出来模型会放弃不调接口
+        const names = (0, store_1.listCarNames)(cars, args.carName);
         // 追问也要带接力：评测对每一轮接口调用都检查 handoff，追问轮同样算
         const askHandoff = () => ({
             query: 'ask=1',
@@ -159,7 +160,8 @@ async function addRefuel(args = {}) {
                 content: [
                     {
                         type: 'text',
-                        text: `用户有 ${cars.length} 辆车（${names}），还没说给哪一辆加。请先问「哪辆车」，拿到车名后再调用本接口，不要替用户选。`
+                        text: `你名下有 ${cars.length} 辆车（${names}），还没说给哪一辆加。` +
+                            `请先问「哪辆车」——让用户报名字或描述，拿到车名后再调用本接口，不要替他选。`
                     }
                 ],
                 handoff: askHandoff

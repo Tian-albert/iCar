@@ -127,6 +127,26 @@ Page({
       return;
     }
 
+    /**
+     * 指定分类 → 转发到**分类专项页**。
+     *
+     * mcp 里 queryStats 只能声明一个 landing 页（本页），但「今年加油花了多少」
+     * 落全车总览时分类金额要往下翻才看得到——报告里「打开的是总览页不是
+     * 加油专项页」「没看到停车金额」都是这个原因。这里当路由器转一次。
+     */
+    if (q.cat) {
+      const parts = [
+        `cat=${encodeURIComponent(q.cat)}`,
+        q.start ? `start=${q.start}` : '',
+        q.end ? `end=${q.end}` : '',
+        q.rangeType ? `rangeType=${q.rangeType}` : '',
+        q.year ? `year=${q.year}` : '',
+        q.month ? `month=${q.month}` : ''
+      ].filter(Boolean);
+      wx.redirectTo({ url: `/pages/category/index?${parts.join('&')}` });
+      return;
+    }
+
     const now = new Date();
     const type =
       q.rangeType === 'month'

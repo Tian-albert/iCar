@@ -2,7 +2,7 @@
 //
 // 与 addCar 分开的原因：改名的风险远高于新增——重名会让「按车名找车」产生歧义，
 // 所以必须先校验唯一性再落库。
-import { energyLabel, readCars, resolveCarStrict, update } from '../lib/store';
+import { energyLabel, listCarNames, readCars, resolveCarStrict, update } from '../lib/store';
 
 interface Args {
   /** 要改哪辆车（现有名称）。多辆车又没说时不要传，先问用户 */
@@ -43,7 +43,7 @@ export async function updateCar(args: Args = {}): Promise<AgentApiResult> {
 
   const { car, reason } = resolveCarStrict(cars, args.carName || '');
   if (!car) {
-    const names = cars.map(c => c.name).join('、');
+    const names = listCarNames(cars, args.carName);
     const askHandoff = () => ({
       query: 'rangeType=all',
       payload: { carCount: cars.length, question: 'which-car', names }
@@ -54,7 +54,9 @@ export async function updateCar(args: Args = {}): Promise<AgentApiResult> {
         content: [
           {
             type: 'text',
-            text: `用户有 ${cars.length} 辆车（${names}），还没说要改哪一辆。请先问「改哪辆车」，拿到车名后再调用。`
+            text:
+              `你名下有 ${cars.length} 辆车（${names}），还没说要改哪一辆。` +
+              `请先问「改哪辆车」——让用户报名字或描述，拿到车名后再调用。`
           }
         ],
         handoff: askHandoff

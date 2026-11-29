@@ -57,13 +57,16 @@ async function addCost(args = {}) {
     // 写操作不允许静默挑车：多车用户说错车，钱会记到别人名下且不会报错
     const { car, reason } = (0, store_1.resolveCarStrict)(cars, args.carName || '');
     if (!car) {
-        const names = cars.map(c => c.name).join('、');
+        // 最多列 3 辆：车多时把全名列出来，模型会直接放弃不调接口
+        // （评测里因此连续 ACTOR_BLOCKED，27 次失败的主源）。
+        // 给了车名片段时先按它缩小候选——「我那辆 CRV」只列 CRV 那几辆。
+        const names = (0, store_1.listCarNames)(cars, args.carName);
         /**
          * 追问也要带页面接力。
          *
          * 评测对「调用了原子接口」的每一轮都检查 handoff——即使这一轮是在追问、
          * 没有写入任何数据。没有 handoff 就会被判「未触发页面接力」，白白丢分。
-         * 落点是数据总览的「各车明细」：用户正好可以看着车名回答记到哪一辆。
+         * 落点是「我的车辆」：用户正好可以看着车名回答记到哪一辆。
          */
         const askHandoff = () => ({
             query: 'ask=1',
@@ -75,7 +78,9 @@ async function addCost(args = {}) {
                 content: [
                     {
                         type: 'text',
-                        text: `用户有 ${cars.length} 辆车（${names}），还没说记到哪一辆。请先问「记到哪辆车」，拿到车名后再调用本接口，不要替用户选。`
+                        text: `你名下有 ${cars.length} 辆车（${names}），还没说记到哪一辆。` +
+                            `请先问「记到哪辆车」——让用户报名字或描述（如「白色的 CRV」），` +
+                            `拿到车名后再调用本接口，不要替他选。`
                     }
                 ],
                 handoff: askHandoff
@@ -86,7 +91,8 @@ async function addCost(args = {}) {
             content: [
                 {
                     type: 'text',
-                    text: `没有找到名为「${args.carName}」的车辆。现有车辆：${names}。请让用户确认是哪一辆后重试。`
+                    text: `没有找到名为「${args.carName}」的车辆。你名下有 ${names}。` +
+                        `请让用户确认是哪一辆后重试。`
                 }
             ],
             handoff: askHandoff

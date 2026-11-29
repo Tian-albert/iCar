@@ -279,16 +279,21 @@ async function queryStats(args = {}) {
                     categoryPercent: (total > 0 ? (cat.amount * 100) / total : 0).toFixed(1)
                 }
                 : {})), { 
-                // 数据总览是普通页，正文蓝链与接力都能带参数；
-                // 指定分类时多带 focus，页面会自动滚到该分类并高亮
-                pagePath: `pages/summary/index?${summaryQuery(range)}${cat ? `&focus=category&cat=${encodeURIComponent(cat.name)}` : ''}`, linkText: '查看数据总览' }),
+                // 指定分类 → 落**分类专项页**：只讲这一类，金额、笔数、占比、按车拆分都在首屏。
+                // 落数据总览（全车视图）时分类金额要往下翻才找得到，
+                // 报告里「打开的是总览页不是加油专项页」「没看到停车金额」都是这个原因。
+                pagePath: cat
+                    ? `pages/category/index?cat=${encodeURIComponent(cat.name)}&${summaryQuery(range)}`
+                    : `pages/summary/index?${summaryQuery(range)}`, linkText: cat ? `查看${cat.name}明细` : '查看数据总览' }),
             /**
              * 页面接力：全车汇总落到**数据总览页**（普通页），并把区间参数带过去。
              * 落到概览（tabBar）会被 switchTab 丢掉 query，页面永远显示「今年」——
              * 这正是上一轮「问某月却显示全年」的根因。
              */
             handoff: () => ({
-                query: summaryQuery(range) + (cat ? `&focus=category&cat=${encodeURIComponent(cat.name)}` : ''),
+                query: cat
+                    ? `cat=${encodeURIComponent(cat.name)}&${summaryQuery(range)}`
+                    : summaryQuery(range),
                 payload: Object.assign(Object.assign({ scope: 'all', totalExpense: total.toFixed(2), perKm: perKm.toFixed(3), carCount: cars.length, categoryName: cat ? cat.name : '' }, rangePayload(range)), (cat ? { focus: 'category', cat: cat.name } : {}))
             })
         };
@@ -302,7 +307,8 @@ async function queryStats(args = {}) {
             content: [
                 {
                     type: 'text',
-                    text: `没有找到名为「${args.carName}」的车辆。现有车辆：${cars.map(c => c.name).join('、')}。请让用户确认是哪一辆后重试。`
+                    text: `没有找到名为「${args.carName}」的车辆。你名下有 ${(0, store_1.listCarNames)(cars, args.carName)}。` +
+                        `请让用户确认是哪一辆后重试。`
                 }
             ]
         };
@@ -372,10 +378,16 @@ async function queryStats(args = {}) {
                 categoryCount: String(cat.count),
                 categoryPercent: (snap.expense.total > 0 ? (cat.amount * 100) / snap.expense.total : 0).toFixed(1)
             }
-            : {})), { pagePath: `pages/statistics/index?id=${car.sourceId}&${carStatsQuery(range)}`, linkText: '查看统计详情' }),
+            : {})), { 
+            // 指定分类 → 分类专项页（单车时带上 id，只看这一辆的该分类）
+            pagePath: cat
+                ? `pages/category/index?cat=${encodeURIComponent(cat.name)}&id=${encodeURIComponent(car.sourceId)}&${carStatsQuery(range)}`
+                : `pages/statistics/index?id=${car.sourceId}&${carStatsQuery(range)}`, linkText: cat ? `查看${cat.name}明细` : '查看统计详情' }),
         /** 页面接力：把对话流程整段接到这辆车的统计页 */
         handoff: () => ({
-            query: `id=${encodeURIComponent(car.sourceId)}&${carStatsQuery(range)}`,
+            query: cat
+                ? `cat=${encodeURIComponent(cat.name)}&id=${encodeURIComponent(car.sourceId)}&${carStatsQuery(range)}`
+                : `id=${encodeURIComponent(car.sourceId)}&${carStatsQuery(range)}`,
             payload: Object.assign(Object.assign({ scope: 'car', carId: car.sourceId, range: range.type }, rangePayload(range)), { carName: car.name, totalExpense: total, perKm,
                 perKmExFuel, avgConsumption: consumption.toFixed(2), mileageIncreased: String(snap.mileage.increased) })
         })

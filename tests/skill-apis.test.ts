@@ -513,6 +513,80 @@ function addSecondCar(): void {
   });
 }
 
+/** 加一辆纯电车，模拟多车对比场景 */
+function addEvCar(): void {
+  put('cars', {
+    sourceId: 'mp:cars:ev',
+    sourcePlatform: 'mp',
+    name: '小鹏 P7',
+    type: 'car',
+    icon: '🚗',
+    customIconAssetId: '',
+    initDate: new Date(2026, 0, 1).getTime(),
+    initMileages: 0,
+    mileages: 12000,
+    evMileages: 12000,
+    hevMileages: 0,
+    batteryCapacity: 80,
+    energyType: 'ev',
+    energyTrackingEnabled: true,
+    maintainSoonMileage: 500,
+    maintainSoonDays: 15,
+    createdAt: NOW,
+    updatedAt: NOW,
+    deleted: false
+  });
+}
+
+/** 再加两辆车，模拟评测里车数累积到 4~6 辆的情形 */
+function addThirdCar(): void {
+  put('cars', {
+    sourceId: 'mp:cars:3',
+    sourcePlatform: 'mp',
+    name: '第三辆车',
+    type: 'car',
+    icon: '🚙',
+    customIconAssetId: '',
+    initDate: new Date(2026, 0, 1).getTime(),
+    initMileages: 0,
+    mileages: 4000,
+    evMileages: 0,
+    hevMileages: 0,
+    batteryCapacity: 0,
+    energyType: 'fuel',
+    energyTrackingEnabled: true,
+    maintainSoonMileage: 500,
+    maintainSoonDays: 15,
+    createdAt: NOW,
+    updatedAt: NOW,
+    deleted: false
+  });
+}
+
+function addFourthCar(): void {
+  put('cars', {
+    sourceId: 'mp:cars:4',
+    sourcePlatform: 'mp',
+    name: '第四辆车',
+    type: 'car',
+    icon: '🚙',
+    customIconAssetId: '',
+    initDate: new Date(2026, 0, 1).getTime(),
+    initMileages: 0,
+    mileages: 5000,
+    evMileages: 0,
+    hevMileages: 0,
+    batteryCapacity: 0,
+    energyType: 'fuel',
+    energyTrackingEnabled: true,
+    maintainSoonMileage: 500,
+    maintainSoonDays: 15,
+    createdAt: NOW,
+    updatedAt: NOW,
+    deleted: false
+  });
+}
+
 describe('多车场景：读汇总、写追问', () => {
   it('没说车名时 queryStats 返回全部车辆合计与明细', async () => {
     addSecondCar();
@@ -1100,7 +1174,8 @@ describe('queryStats 按分类统计（「今年加油花了多少」）', () =>
     expect(res.structuredContent.categoryAmount).toBe('345.00');
     expect(Number(res.structuredContent.categoryCount)).toBeGreaterThanOrEqual(2);
     expect(res.content[0].text).toContain('占全部支出的');
-    expect(res.handoff({ result: res } as any).query).toContain('focus=category');
+    // 分类查询落**分类专项页**（只讲这一类），不是全车总览
+    expect(res.handoff({ result: res } as any).query).toContain('cat=');
   });
 
   it('单车 + 分类：以该分类为主语回答', async () => {
@@ -1267,12 +1342,13 @@ describe('写操作的落点分流：追问 → 车辆列表，成功 → 该车
     expect(query).toContain('new=1');
   });
 
-  it('addMaintain 成功：落到「保养」Tab 并带 new=1', async () => {
+  it('addMaintain 成功：落该车详情页的保养区块', async () => {
     const { addMaintain } = loadApis();
     const res = await addMaintain({ maintainName: '机油机滤', mileage: 16200, carName: '我的 CRV' });
     const { query } = res.handoff({ result: res } as any);
-    expect(query).toContain('tab=maintain');
-    expect(query).toContain('new=1');
+    // 用户此刻要确认「这一项还剩多少」，保养进度区块就在详情页
+    expect(query).toContain('section=maintain');
+    expect(query).toContain('id=');
   });
 
   it('addRefuel 追问轮：ask=1（由记录页转车辆列表）', async () => {
@@ -1478,5 +1554,76 @@ describe('「上个月支出记录」端到端：Tab + 自然月区间', () => {
     expect(query).toContain('tab=cost');
     expect(query).toMatch(/start=\d{4}-\d{2}-01/);
     expect(query).toMatch(/end=\d{4}-\d{2}-(28|29|30|31)/);
+  });
+});
+
+describe('第七轮修复：车多不再刷屏 + 多车对比 + 保养项定位', () => {
+  it('追问时最多列 3 辆车（车多会把模型逼到放弃）', async () => {
+    addSecondCar();
+    addThirdCar();
+    addFourthCar();
+    const { addCost } = loadApis();
+    const res = await addCost({ amount: 15, categoryName: '停车' });
+    expect(res.isError).toBe(true);
+    const text = res.content[0].text;
+    // 车名不超过 3 个 + 「等 N 辆」
+    expect(text).toContain('等');
+    const names = ['我的 CRV', '老婆的车', '唐 DM-i', '小鹏 P7', '第三辆车', '第四辆车'];
+    const listed = names.filter(n => text.includes(n));
+    expect(listed.length).toBeLessThanOrEqual(3);
+  });
+
+  it('给了车名片段时只列相关的候选', async () => {
+    addSecondCar();
+    const { addCost } = loadApis();
+    const res = await addCost({ amount: 15, categoryName: '停车', carName: '老王的CRV' });
+    expect(res.isError).toBe(true);
+    // 只列含 CRV 的车，不把无关的车名也倒出来
+    expect(res.content[0].text).toContain('我的 CRV');
+    expect(res.content[0].text).not.toContain('老婆的车');
+  });
+
+  it('多车对比：一次调用返回分组，页面聚焦这几辆', async () => {
+    addEvCar();
+    const { queryMaintain } = loadApis();
+    const res = await queryMaintain({ carNames: ['我的 CRV', '小鹏 P7'] });
+    expect(res.isError).toBe(false);
+    expect(res.structuredContent.scope).toBe('compare');
+    expect(res.content[0].text).toContain('我的 CRV');
+    expect(res.content[0].text).toContain('小鹏 P7');
+    const { query } = res.handoff({ result: res } as any);
+    expect(query).toContain('focusCars=');
+  });
+
+  it('模型不传 itemName 时，从用户原话里抽保养项', async () => {
+    const { queryMaintain } = loadApis();
+    const res = await queryMaintain({ carName: '我的 CRV', question: '机油还能跑多少公里？' });
+    expect(res.isError).toBe(false);
+    // 答案直接讲那一项，而不是给一份清单
+    expect(res.content[0].text).toContain('机油机滤');
+    const { payload } = res.handoff({ result: res } as any);
+    expect(payload.name).toBeTruthy();
+  });
+
+  it('指定了某项但这车没配：如实说没有，并列出它有的项', async () => {
+    const { queryMaintain } = loadApis();
+    const res = await queryMaintain({ carName: '我的 CRV', itemName: '轮胎' });
+    expect(res.isError).toBe(false);
+    expect(res.content[0].text).toContain('没有配置');
+    expect(res.content[0].text).toContain('机油机滤');
+  });
+
+  it('分类查询落分类专项页，不是全车总览', async () => {
+    const { queryStats } = loadApis();
+    const res = await queryStats({ rangeType: 'all', categoryName: '停车' });
+    expect(res.structuredContent.pagePath).toContain('pages/category/index');
+    expect(res.structuredContent.pagePath).toContain('cat=');
+  });
+
+  it('addMaintain 落该车详情页的保养区块', async () => {
+    const { addMaintain } = loadApis();
+    const res = await addMaintain({ maintainName: '机油机滤', mileage: 16200, carName: '我的 CRV' });
+    const { query } = res.handoff({ result: res } as any);
+    expect(query).toContain('section=maintain');
   });
 });

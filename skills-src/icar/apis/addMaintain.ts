@@ -14,6 +14,7 @@ import {
   insert,
   readCars,
   readCategories,
+  listCarNames,
   readHandles,
   readLogs,
   readMaintains,
@@ -56,7 +57,8 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
   // 写操作不允许静默挑车：保养记错车会把周期与里程全打乱
   const { car, reason } = resolveCarStrict(cars, args.carName || '');
   if (!car) {
-    const names = cars.map(c => c.name).join('、');
+    // 最多列 3 辆：车多时全列出来模型会放弃不调接口
+    const names = listCarNames(cars, args.carName);
     const askHandoff = () => ({
       query: 'ask=1',
       payload: { carCount: cars.length, question: 'which-car', names }
@@ -67,7 +69,9 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
         content: [
           {
             type: 'text',
-            text: `用户有 ${cars.length} 辆车（${names}），还没说给哪一辆记保养。请先问「哪辆车」，拿到车名后再调用本接口，不要替用户选。`
+            text:
+              `你名下有 ${cars.length} 辆车（${names}），还没说给哪一辆记保养。` +
+              `请先问「哪辆车」——让用户报名字或描述，拿到车名后再调用本接口，不要替他选。`
           }
         ],
         handoff: askHandoff
@@ -220,12 +224,15 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
       amount: amountSaved.toFixed(2),
       remainText,
       cycleText: target.cycleMileages ? `每 ${target.cycleMileages} km` : '',
-      pagePath: `pages/records/index?id=${car.sourceId}&tab=maintain&new=1`,
+      // 记完保养 → 落**这辆车的详情页保养区块**：
+      // 用户此刻要确认的是「这一项重置后还剩多少」，保养进度区块就在那里。
+      // 落「全部记录」会看到一堆流水，看不到保养剩余量。
+      pagePath: `pages/vehicle-detail/index?id=${car.sourceId}&section=maintain`,
       linkText: '查看保养进度'
     },
     // 页面接力：这辆车的保养进度区块
     handoff: () => ({
-      query: `id=${encodeURIComponent(car.sourceId)}&tab=maintain&new=1`,
+      query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
       payload: {
         carId: car.sourceId,
         tab: 'maintain',

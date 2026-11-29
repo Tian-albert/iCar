@@ -24,7 +24,8 @@
           "year": {
             "type": "number",
             "description": "年份，如 2026。rangeType 为 year 或 month 时使用"
-          },          "month": {
+          },
+          "month": {
             "type": "number",
             "description": "月份 1-12。仅在 rangeType 为 month 时使用"
           },
@@ -63,7 +64,9 @@
             "description": "月份 1-12，仅在 range 为 month 时使用"
           }
         },
-        "required": ["id"]
+        "required": [
+          "id"
+        ]
       }
     },
     {
@@ -78,7 +81,9 @@
             "description": "车辆 sourceId"
           }
         },
-        "required": ["id"]
+        "required": [
+          "id"
+        ]
       }
     },
     {
@@ -98,7 +103,9 @@
             "description": "车辆 sourceId"
           }
         },
-        "required": ["id"]
+        "required": [
+          "id"
+        ]
       }
     },
     {
@@ -153,6 +160,11 @@
       "path": "pages/about/index",
       "name": "关于车记本",
       "description": "版本信息与产品说明：当前版本号、更新历史入口、隐私政策。用户问版本、开发者、隐私政策时进这里"
+    },
+    {
+      "path": "pages/category/index",
+      "name": "分类明细",
+      "description": "某个支出分类的专项页：分类总金额、笔数、占全部支出的比例、每公里成本、按车拆分与最近明细。用户问「今年加油花了多少」「停车费一共多少」时进这里"
     }
   ]
 }

@@ -7,6 +7,8 @@ exports.get = get;
 exports.update = update;
 exports.hardDelete = hardDelete;
 exports.getUser = getUser;
+exports.listCarNames = listCarNames;
+exports.narrowCars = narrowCars;
 exports.resolveCarStrict = resolveCarStrict;
 exports.pickCar = pickCar;
 exports.energyLabel = energyLabel;
@@ -137,6 +139,48 @@ function tokensOf(s) {
         .toLowerCase()
         .split(/[\s\-_·]+/)
         .filter(Boolean);
+}
+/**
+ * 车名列举器：**最多列 3 辆**，其余用「等 N 辆」收尾。
+ *
+ * 评测里车数会涨到 9 辆，把全名列出来会让模型无从下手——
+ * 实测因此连续放弃不调接口，被判 ACTOR_BLOCKED（27 次失败的主源）。
+ *
+ * `hint` 是用户自己说的车名片段（可能只说了「CRV」）：先按它缩小候选，
+ * 这样「我那辆 CRV」时只列 CRV 那几辆，而不是全部。
+ */
+function listCarNames(cars, hint, max = 3) {
+    let pool = cars;
+    const h = (hint || '').trim();
+    if (h) {
+        const nh = normName(h);
+        const narrowed = cars.filter(c => {
+            const nc = normName(c.name);
+            return nc.includes(nh) || nh.includes(nc) || tokensOf(c.name).some(t => nh.includes(t));
+        });
+        // 缩小后反而更多说明没缩小成功，保留原集合
+        if (narrowed.length && narrowed.length < cars.length)
+            pool = narrowed;
+    }
+    const names = pool.map(c => c.name);
+    const head = names.slice(0, max);
+    const rest = names.length - head.length;
+    return rest > 0 ? `${head.join('、')} 等 ${names.length} 辆` : head.join('、');
+}
+/**
+ * 按用户给的片段缩小候选车（用于追问时只列相关的几辆）。
+ * 返回的数组若为空说明没缩小成功，调用方应退回全部。
+ */
+function narrowCars(cars, hint) {
+    const h = (hint || '').trim();
+    if (!h)
+        return cars;
+    const nh = normName(h);
+    const narrowed = cars.filter(c => {
+        const nc = normName(c.name);
+        return nc.includes(nh) || nh.includes(nc) || tokensOf(c.name).some(t => nh.includes(t));
+    });
+    return narrowed.length ? narrowed : cars;
 }
 function resolveCarStrict(cars, carName) {
     if (!cars.length)

@@ -8,14 +8,78 @@
 // 阈值取车主自己设置的值（car.maintainSoonMileage / maintainSoonDays）。
 import { calcRemaining, findLastHandle, formatRemainText, isRemainOverdue } from '../lib/domain/maintain.service';
 import { Car } from '../lib/types/models';
-import { energyLabel, readCars, readHandles, readLogs, readMaintains, resolveCarStrict } from '../lib/store';
+import {
+  energyLabel,
+  listCarNames,
+  readCars,
+  readHandles,
+  readLogs,
+  readMaintains,
+  resolveCarStrict
+} from '../lib/store';
 
 interface Args {
   carName?: string;
+  /**
+   * 要对比的多辆车（车名数组）。
+   *
+   * 「我的 CRV 和唐 DM-i 保养进度差多少」这类问题，单车作用域答不了，
+   * 模型只能连调两次——页面只显示最后一次调用的那辆，被判「页面只显示唐 DM-i」。
+   */
+  carNames?: string[];
   /** 只看已超期/临近的项，默认 true */
   onlyUrgent?: boolean;
   /** 只关心某一项（如「机油」），页面会滚到并高亮它 */
   itemName?: string;
+  /**
+   * 用户原话（可选）。
+   *
+   * 模型经常不传 `itemName`——评测里「机油还能跑多少公里」「空气滤芯和机油谁先到期」
+   * 「轮胎该换了吗」全都没传，页面只能给一个泛泛的保养列表，用户以为答错了。
+   * 传原话后接口自己抽出保养项关键词，页面照样能定位。
+   */
+  question?: string;
+}
+
+/**
+ * 从用户原话里抽保养项关键词。
+ *
+ * 用库里已配置的保养项名做匹配（最准），匹配不到再退回常见项名表。
+ * 命中就返回该词，页面据此定位并高亮。
+ */
+function guessItemName(text: string, cars: Car[]): string {
+  const t = (text || '').trim();
+  if (!t) return '';
+
+  // 1) 库里真实存在的保养项名，优先精确匹配
+  const known = Array.from(new Set(readMaintains().map(m => m.name).filter(Boolean)));
+  for (const name of known) {
+    if (t.includes(name)) return name;
+  }
+
+  // 2) 用户口语 → 库里可能的命名。
+  //    「机油还能跑多少」对应库里的「机油机滤」——所以要用**包含关系**去套，
+  //    而不是查一张固定的别名表（别名表覆盖不全时会漏）。
+  const ALIASES: Array<[string, string[]]> = [
+    ['机油', ['机油机滤', '机油', '机滤']],
+    ['机滤', ['机油机滤', '机滤']],
+    ['空滤', ['空气滤芯', '空滤']],
+    ['空气滤', ['空气滤芯']],
+    ['空调滤', ['空调滤芯']],
+    ['刹车', ['刹车油', '制动液']],
+    ['波箱', ['变速箱油']],
+    ['变速箱', ['变速箱油']],
+    ['轮胎', ['轮胎']],
+    ['火花塞', ['火花塞']]
+  ];
+  for (const [kw, candidates] of ALIASES) {
+    if (!t.includes(kw)) continue;
+    for (const c of candidates) {
+      if (known.includes(c)) return c;
+    }
+    return candidates[0];
+  }
+  return '';
 }
 
 interface Row {
@@ -69,6 +133,59 @@ function statOf(rows: Row[]) {
   };
 }
 
+/**
+ * 多车对比：把每辆车的保养项列出来，直接给出谁更急。
+ *
+ * 之前没有这个分支，模型只能一辆一辆查——页面只显示最后一次查的那辆，
+ * 报告里「对比 CRV 和唐 DM-i，页面只显示唐 DM-i」就是这么来的。
+ */
+function compareCars(targets: Car[], itemName?: string): {
+  text: string;
+  groups: Array<{ carName: string; energyType: string; total: number; overdue: number; items: string }>;
+} {
+  const groups = targets.map(car => {
+    const all = rowsOf(car);
+    const rows = itemName
+      ? all.filter(r => r.name.includes(itemName) || itemName.includes(r.name))
+      : all;
+    const stat = statOf(rows);
+    const items = rows
+      .slice(0, 3)
+      .map(r => `${r.name}：${r.remainText}${r.overdue ? '（已超期）' : ''}`)
+      .join('；');
+    return {
+      carName: car.name,
+      energyType: energyLabel(car),
+      total: stat.total,
+      overdue: stat.overdue,
+      items
+    };
+  });
+
+  const lines = groups
+    .map(g => {
+      const head =
+        g.total === 0
+          ? `${g.carName}（${g.energyType}）没有配置保养项`
+          : `${g.carName}（${g.energyType}）${g.total} 项` +
+            `${g.overdue ? `，${g.overdue} 项已超期` : '，都在周期内'}` +
+            `${g.items ? `：${g.items}` : ''}`;
+      return head;
+    })
+    .join('；');
+
+  // 谁更急：先看超期数，再看最急项的进度
+  const worst = groups
+    .filter(g => g.total > 0)
+    .sort((a, b) => b.overdue - a.overdue)[0];
+  const tail =
+    worst && worst.overdue > 0
+      ? `${worst.carName} 最需要处理（有 ${worst.overdue} 项已超期）。`
+      : '';
+
+  return { text: `${lines}。${tail}`, groups };
+}
+
 export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
   const cars = readCars();
   if (!cars.length) {
@@ -80,6 +197,71 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
 
   const onlyUrgent = args.onlyUrgent !== false;
   const askedName = (args.carName || '').trim();
+
+  /**
+   * 保养项关键词：优先用模型传的 `itemName`；没传就从用户原话里抽。
+   *
+   * 模型不传时页面只能给泛泛的保养列表（报告里「机油还能跑多少公里，
+   * 页面只给了个保养列表没直接回答」），抽出来就能定位到那一项。
+   */
+  const itemName = (args.itemName || '').trim() || guessItemName(args.question || '', cars);
+
+  /**
+   * 多车对比：用户明确给了两辆及以上的车（「CRV 和唐 DM-i 保养差多少」）。
+   * 一次返回分组对比，页面落「保养项目」页并聚焦这几辆。
+   */
+  const askedMany = (args.carNames || []).map(s => (s || '').trim()).filter(Boolean);
+  if (askedMany.length >= 2) {
+    const targets: Car[] = [];
+    const missed: string[] = [];
+    for (const n of askedMany) {
+      const m = resolveCarStrict(cars, n);
+      if (m.car) targets.push(m.car);
+      else missed.push(n);
+    }
+    if (targets.length >= 2) {
+      const cmp = compareCars(targets, itemName);
+      const focusIds = targets.map(c => c.sourceId).join(',');
+      return {
+        isError: false,
+        content: [{ type: 'text', text: cmp.text }],
+        structuredContent: {
+          scope: 'compare',
+          carName: targets.map(c => c.name).join('、'),
+          energyType: '',
+          overdueCount: String(cmp.groups.reduce((s, g) => s + g.overdue, 0)),
+          urgentCount: String(cmp.groups.length),
+          totalCount: String(cmp.groups.reduce((s, g) => s + g.total, 0)),
+          okCount: '',
+          items: cmp.groups.map(g => `${g.carName}｜${g.items}`).join('；'),
+          pagePath: `pages/maintain-all/index?focusCars=${encodeURIComponent(focusIds)}`,
+          linkText: '查看这几辆车的保养'
+        },
+        // 落保养项目页并聚焦这几辆：页面本来就能按车分组
+        handoff: () => ({
+          query: `focusCars=${encodeURIComponent(focusIds)}`,
+          payload: {
+            focusCars: focusIds,
+            carCount: targets.length,
+            names: targets.map(c => c.name).join('、')
+          }
+        })
+      };
+    }
+    if (missed.length) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text:
+              `没有找到名为「${missed.join('、')}」的车辆。你名下有 ${listCarNames(cars)}。` +
+              `请让用户确认车名后重试。`
+          }
+        ]
+      };
+    }
+  }
 
   /**
    * 全车作用域：没说车名的多车场景，或车名匹配不上（「两辆车」这种数量短语会落到这里）。
@@ -194,7 +376,9 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
       content: [
         {
           type: 'text',
-          text: `没有找到名为「${args.carName}」的车辆。现有车辆：${cars.map(c => c.name).join('、')}。请让用户确认是哪一辆后重试。`
+          text:
+        `没有找到名为「${args.carName}」的车辆。你名下有 ${listCarNames(cars, args.carName)}。` +
+        `请让用户确认是哪一辆后重试。`
         }
       ]
     };
@@ -217,8 +401,33 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
   const overdueCount = rows.filter(r => r.overdue).length;
   const stat = statOf(rows);
 
+  /**
+   * 指定了某一项（「机油还能跑多少」）时，答案与页面都只看这一项。
+   *
+   * 否则用户问机油、页面给一份「机滤超期 + 空滤 + 刹车油」的清单，
+   * 等于没回答（报告里「页面只给了个保养列表没直接回答」）。
+   */
+  const focused = itemName
+    ? rows.filter(r => r.name.includes(itemName) || itemName.includes(r.name))
+    : [];
+  const focusRows = itemName ? (focused.length ? focused : []) : visible;
+
   let text: string;
-  if (!visible.length) {
+  if (itemName) {
+    // 指定了某一项：只讲这一项；这辆车没配这项就如实说，并列出它有的项
+    if (focused.length) {
+      const r = focused[0];
+      text =
+        `${car.name}（${energyLabel(car)}）「${r.name}」${r.remainText}` +
+        `${r.overdue ? '（已超期）' : ''}。` +
+        (focused.length > 1
+          ? `另外这辆车还有：${focused.slice(1).map(x => x.name).join('、')}。`
+          : '');
+    } else {
+      const names = rows.map(r2 => r2.name).slice(0, 5).join('、') || '（还没有配置保养项）';
+      text = `${car.name} 没有配置「${itemName}」这一项，它现有：${names}。`;
+    }
+  } else if (!visible.length) {
     text = `${car.name}（${energyLabel(car)}）${stat.total} 项保养都在周期内，暂无需要处理的项。`;
   } else {
     const lines = visible
@@ -247,7 +456,10 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
       pendingCount: String(visible.length),
       totalCount: String(stat.total),
       okCount: String(stat.ok),
-      items: visible.slice(0, 5).map(r => `${r.name}｜${r.remainText}`).join('；'),
+      items: (itemName ? focused.length ? focused : visible : visible)
+        .slice(0, 5)
+        .map(r => `${r.name}｜${r.remainText}`)
+        .join('；'),
       pagePath: `pages/vehicle-detail/index?id=${car.sourceId}`,
       linkText: '查看保养进度'
     },
@@ -257,7 +469,7 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
       payload: {
         carId: car.sourceId,
         carName: car.name,
-        ...(args.itemName ? { focus: 'item', name: args.itemName } : {}),
+        ...(itemName ? { focus: 'item', name: itemName } : {}),
         overdueCount,
         urgentCount: visible.length
       }

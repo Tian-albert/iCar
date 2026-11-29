@@ -1,0 +1,52 @@
+<page-meta page-style="{{pageStyle}}" />
+<view class="page">
+  <!-- 分类标题 + 区间 -->
+  <view class="header card">
+    <view class="cat-name">{{categoryName}}</view>
+    <view class="cat-range">{{rangeText}}</view>
+  </view>
+
+  <!-- 核心指标 -->
+  <view class="metric-card">
+    <view class="metric-col">
+      <view class="metric-value">{{totalText}}</view>
+      <view class="metric-label">该分类支出</view>
+    </view>
+    <view class="metric-col">
+      <view class="metric-value">{{countText}}</view>
+      <view class="metric-label">笔数</view>
+    </view>
+    <view class="metric-col">
+      <view class="metric-value">{{percentText}}%</view>
+      <view class="metric-label">占全部支出</view>
+    </view>
+  </view>
+
+  <view class="per-km-line">每公里 ¥{{perKmText}}</view>
+
+  <!-- 按车拆分 -->
+  <view wx:if="{{carRows.length > 0}}" class="sec-title">按车拆分</view>
+  <view wx:if="{{carRows.length > 0}}" class="card">
+    <view wx:for="{{carRows}}" wx:key="carSourceId" class="row">
+      <view class="row-main">
+        <view class="row-title">{{item.name}}<text class="row-energy">{{item.energyText}}</text></view>
+        <view class="row-sub">{{item.count}} 笔</view>
+      </view>
+      <view class="row-amount">{{item.amountText}}</view>
+    </view>
+  </view>
+
+  <!-- 明细 -->
+  <view wx:if="{{items.length > 0}}" class="sec-title">明细</view>
+  <view wx:if="{{items.length > 0}}" class="card">
+    <view wx:for="{{items}}" wx:key="dateText" class="row">
+      <view class="row-main">
+        <view class="row-title">{{item.name}}</view>
+        <view class="row-sub">{{item.dateText}}</view>
+      </view>
+      <view class="row-amount">{{item.amountText}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!hasData}}" class="empty">这段时间没有「{{categoryName}}」的支出</view>
+</view>
