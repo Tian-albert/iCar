@@ -282,3 +282,49 @@ describe('记录页「全部」Tab（没说类型时不猜成加油）', () => {
     expect(wxml).toContain('merged-kind');
   });
 });
+
+describe('SKILL.md 与实现一致（2026-11-29 审稿）', () => {
+  const md = read('skills/icar/SKILL.md');
+
+  it('没有控制字符（PowerShell 反引号转义会插入 BEL）', () => {
+    const bad = md.match(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g) || [];
+    expect(bad).toEqual([]);
+  });
+
+  it('接口名拼写正确：没有独立的 ddMaintain', () => {
+    expect(md.match(/(?<![A-Za-z])ddMaintain/g)).toBeNull();
+    expect(md).toContain('`addMaintain`');
+  });
+
+  it('模糊时间只有一条口径：原样传 rangeText，不再教模型自己换算', () => {
+    expect(md).toContain('模糊时间一律传 `rangeText`');
+    // 旧文案「自己换算成具体日期」必须消失
+    expect(md).not.toContain('自己换算成具体日期');
+    expect(md).not.toContain('原样传**');
+  });
+
+  it('addCost 不再说「默认类别」（实际是反问）', () => {
+    expect(md).not.toContain('接口会用默认类别');
+    expect(md).not.toContain('已按 Y 记下');
+    expect(md).toContain('匹配不上会返回可选列表');
+  });
+
+  it('四个写接口统一：多车没说也要调用接口拿接力', () => {
+    expect(md).toContain('`addCost` / `addRefuel` / `addMaintain` / `updateCar`');
+    // addMaintain 那条旧的「先问，不要调用」必须消失
+    expect(md).not.toContain('多车没说 → 先问，不要调用');
+  });
+
+  it('三个新接口有使用说明小节', () => {
+    expect(md).toContain('## queryExpiring · 到期提醒');
+    expect(md).toContain('## queryCarDetail · 单车档案');
+    expect(md).toContain('## queryFaq · 常见问题');
+  });
+
+  it('addRefuel / addMaintain 都写了 dateText 换算要求', () => {
+    const fuel = md.slice(md.indexOf('## addRefuel'));
+    const maintain = md.slice(md.indexOf('## addMaintain'));
+    expect(fuel).toContain('`dateText`');
+    expect(maintain).toContain('`dateText`');
+  });
+});
