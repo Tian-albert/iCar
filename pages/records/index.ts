@@ -10,11 +10,14 @@ import { formatDateTime, formatDate } from '../../utils/date';
 import { resolveAgentParams } from '../../utils/agent-handoff';
 import { Cost, FuelConsumption, RefuelLog } from '../../types/models';
 
-type TabKey = 'fuel' | 'maintain' | 'repair' | 'cost';
+type TabKey = 'all' | 'fuel' | 'maintain' | 'repair' | 'cost';
 
 const PAGE_SIZE = 20;
 
 const TAB_FIELD: Record<TabKey, string> = {
+  // 「全部」是四类合并的时间倒序流水：用户问「有哪些记录」时看这个，
+  // 猜成某一个 Tab（以前默认加油）会少一半记录
+  all: 'mergedRecords',
   fuel: 'fuelRecords',
   maintain: 'maintainRecords',
   repair: 'repairRecords',
@@ -23,6 +26,7 @@ const TAB_FIELD: Record<TabKey, string> = {
 
 /** Tab 中文名：页头显示「车名 · 支出」，让用户一眼知道在看什么 */
 const TAB_LABEL: Record<TabKey, string> = {
+  all: '全部',
   fuel: '加油',
   maintain: '保养',
   repair: '维修',
@@ -34,6 +38,8 @@ Page({
     carId: '',
     activeTab: 'fuel',
     recordNoun: '加油',
+    /** 全部 Tab：四类合并后的流水 */
+    mergedRecords: [] as any[],
     fuelRecords: [] as any[],
     maintainRecords: [] as any[],
     repairRecords: [] as any[],
@@ -136,12 +142,14 @@ Page({
 
     // tab 优先；早期接口只传 type（cost/fuel/maintain/repair），一并兼容——
     // 「上个月的支出记录」以前就是被这处丢掉的，落到了「加油」Tab
+    // 没传类型（用户只说「记录」「支出记录」而模型没给 type）→ 落「全部」，
+    // 猜成「加油」会漏掉支出与保养，条数也和回答不一致
     const tabParam = q.tab || q.type || '';
-    const tab = (['fuel', 'maintain', 'repair', 'cost'] as string[]).includes(tabParam)
+    const tab = (['all', 'fuel', 'maintain', 'repair', 'cost'] as string[]).includes(tabParam)
       ? tabParam
       : category
         ? 'cost'
-        : 'fuel';
+        : 'all';
 
     // R-07：Tab 文案随车型变化，避免纯电车点「查看全部充电记录」进来仍显示「加油」
     const car = getCar(storage, carId);
@@ -161,7 +169,10 @@ Page({
       activeTab: tab,
       recordNoun,
       filterText,
-      headerText: car ? `${car.name} · ${TAB_LABEL[tab as TabKey]}` : '',
+      // 纯电车的「加油」Tab 实际叫「充电」，页头不能写死
+      headerText: car
+        ? `${car.name} · ${tab === 'fuel' ? recordNoun : TAB_LABEL[tab as TabKey]}`
+        : '',
       carMissing
     });
   },
@@ -324,10 +335,59 @@ Page({
         amountText: c.amount.toFixed(2)
       }));
 
+    /**
+     * 「全部」Tab：四类合并成一条时间倒序的流水。
+     *
+     * 用户问「上个月的记录」「最近都记了什么」时，落某一个 Tab 都会少一半内容
+     * （以前默认落「加油」，支出与保养全看不见）。这里统一成流水，条数与回答一致。
+     */
+    const tsOf = (dateText: string) => new Date(dateText.replace(' ', 'T')).getTime();
+    const mergedRecords = [
+      ...fuelRecords.map(r => ({
+        sourceId: r.sourceId,
+        kind: r.isCharging ? '充电' : '加油',
+        title: `${r.volumeText} ${r.isCharging ? 'kWh' : 'L'}`,
+        dateText: r.dateText,
+        amountText: r.amountText,
+        ts: tsOf(r.dateText)
+      })),
+      ...maintainRecords.map(r => ({
+        sourceId: r.sourceId,
+        kind: '保养',
+        title: r.names,
+        dateText: r.dateText,
+        amountText: r.amountText,
+        ts: tsOf(r.dateText)
+      })),
+      ...repairRecords.map(r => ({
+        sourceId: r.sourceId,
+        kind: '维修',
+        title: r.content,
+        dateText: r.dateText,
+        amountText: r.amountText,
+        ts: tsOf(r.dateText)
+      })),
+      ...costRecords.map(r => ({
+        sourceId: r.sourceId,
+        kind: '支出',
+        title: r.name,
+        dateText: r.dateText,
+        amountText: r.amountText,
+        ts: tsOf(r.dateText)
+      }))
+    ].sort((a, b) => b.ts - a.ts);
+
     // 全量缓存到实例（不进 data，避免视图层传输大量数据）
     const self = this as any;
-    self.allRecords = { fuel: fuelRecords, maintain: maintainRecords, repair: repairRecords, cost: costRecords };
+    self.allRecords = {
+      all: mergedRecords,
+      fuel: fuelRecords,
+      maintain: maintainRecords,
+      repair: repairRecords,
+      cost: costRecords
+    };
     self.shownCount = {
+      all: Math.min(PAGE_SIZE, mergedRecords.length),
       fuel: Math.min(PAGE_SIZE, fuelRecords.length),
       maintain: Math.min(PAGE_SIZE, maintainRecords.length),
       repair: Math.min(PAGE_SIZE, repairRecords.length),

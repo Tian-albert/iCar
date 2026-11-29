@@ -267,3 +267,18 @@ describe('记录页参数兼容（「小鹏 P7 上个月支出」要落在支出
     expect(ts).toContain('setHours(23, 59, 59, 999)');
   });
 });
+
+describe('记录页「全部」Tab（没说类型时不猜成加油）', () => {
+  it('TabKey 含 all，合并流水按时间倒序，页头 Tab 名随车型', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toContain("type TabKey = 'all' |");
+    expect(ts).toContain('mergedRecords');
+    expect(ts).toContain('.sort((a, b) => b.ts - a.ts)');
+    // 纯电车页头写「加油」是错的
+    expect(ts).toContain("tab === 'fuel' ? recordNoun");
+
+    const wxml = read('pages/records/index.wxml');
+    expect(wxml).toContain('data-tab="all"');
+    expect(wxml).toContain('merged-kind');
+  });
+});

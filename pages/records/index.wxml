@@ -17,6 +17,7 @@
   <!-- Tab + 筛选入口（普通用户也能筛类别与时间） -->
   <view class="tabs-row">
     <view class="seg-tabs">
+      <view class="seg {{activeTab === 'all' ? 'seg-active' : ''}}" data-tab="all" hover-class="hover-dim" bindtap="onTabChange">全部</view>
       <view class="seg {{activeTab === 'fuel' ? 'seg-active' : ''}}" data-tab="fuel" hover-class="hover-dim" bindtap="onTabChange">{{recordNoun}}</view>
       <view class="seg {{activeTab === 'maintain' ? 'seg-active' : ''}}" data-tab="maintain" hover-class="hover-dim" bindtap="onTabChange">保养</view>
       <view class="seg {{activeTab === 'repair' ? 'seg-active' : ''}}" data-tab="repair" hover-class="hover-dim" bindtap="onTabChange">维修</view>
@@ -71,6 +72,21 @@
       <view class="sheet-actions">
         <view class="sheet-btn ghost" hover-class="hover-dim" bindtap="onResetFilter">重置</view>
         <view class="sheet-btn main" hover-class="hover-dim" bindtap="onApplyFilter">应用</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 全部：四类合并的时间倒序流水（「上个月的记录」看这个，条数与回答一致） -->
+  <block wx:if="{{activeTab === 'all'}}">
+    <view wx:if="{{mergedRecords.length === 0}}" class="empty">这段时间没有记录</view>
+    <view wx:for="{{mergedRecords}}" wx:key="sourceId" class="record card">
+      <view class="record-top">
+        <text class="record-date">{{item.dateText}}</text>
+        <text class="record-amount">¥ {{item.amountText}}</text>
+      </view>
+      <view class="merged-line">
+        <text class="merged-kind">{{item.kind}}</text>
+        <text class="merged-title">{{item.title}}</text>
       </view>
     </view>
   </block>

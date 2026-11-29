@@ -1451,13 +1451,14 @@ describe('查询落点：支出记录要去「支出」Tab（「小鹏 P7 上个
     expect(payload.tab).toBe('cost');
   });
 
-  it('type=fuel → tab=fuel；type=all → 不指定 Tab', async () => {
+  it('type=fuel → tab=fuel；没给类型 → tab=all（不猜成加油）', async () => {
     const { queryRecords } = loadApis();
     const fuel = await queryRecords({ carName: '我的 CRV', type: 'fuel' });
     expect(fuel.handoff({ result: fuel } as any).query).toContain('tab=fuel');
 
     const all = await queryRecords({ carName: '我的 CRV' });
-    expect(all.handoff({ result: all } as any).query).not.toContain('tab=');
+    // 没说类型就落「全部」：猜成加油会漏掉支出与保养，条数也和回答不一致
+    expect(all.handoff({ result: all } as any).query).toContain('tab=all');
   });
 
   it('分类名优先于 type：停车 → 支出 Tab', async () => {

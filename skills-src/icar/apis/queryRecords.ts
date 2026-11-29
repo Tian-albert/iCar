@@ -91,7 +91,8 @@ function tabOf(args: Args): string {
   if (args.type === 'cost' || args.type === 'fuel' || args.type === 'maintain' || args.type === 'repair') {
     return args.type;
   }
-  return '';
+  // 没限定类型 → 落「全部」流水：猜某个 Tab 会漏掉其它类，条数也和回答对不上
+  return 'all';
 }
 
 /**

@@ -588,7 +588,7 @@
     },
     {
       "name": "queryRecords",
-      "description": "查用车记录明细。**没说车名且有多辆车时汇总全部车辆**（合计 + 按车金额），不再要求先选车；可用 type 按大类过滤、categoryName 按具体分类过滤、rangeType 限定区间。默认返回最近 10 条。只读。",
+      "description": "查用车记录（加油/保养/维修/日常支出），支持单车或全车汇总、按类型与任意区间筛选。用户问「上个月花了哪些」「最近的记录」时用；笼统问法不要传 type。只读。",
       "_meta": {
         "ui": {
           "pagePath": "pages/records/index"
@@ -610,7 +610,7 @@
               "maintain",
               "repair"
             ],
-            "description": "只看某一类记录：all 全部（默认）、cost 日常支出、fuel 加油充电、maintain 保养、repair 维修"
+            "description": "只看某一类记录：fuel 加油/充电、maintain 保养、repair 维修、cost 仅“手动记的日常支出”（停车/洗车/保险等，不含加油充电）、all 全部（默认）。用户只说「记录」「支出记录」这类笼统说法时不要传，让它返回全部（页面落「全部」Tab，条数与回答一致）"
           },
           "rangeType": {
             "type": "string",
