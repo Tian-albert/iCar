@@ -292,3 +292,10 @@
   font-size: 22rpx;
   color: var(--color-text-3);
 }
+/* 同比 / 环比：一行小字放在指标卡二下面，不新开卡片层级 */
+.compare-line {
+  margin: -8rpx 0 24rpx;
+  padding-left: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}

@@ -62,6 +62,9 @@
       </view>
     </view>
 
+    <!-- 同比 / 环比：回答「跟去年比是涨了还是降了」，页面也得能看出来 -->
+    <view wx:if="{{compareText}}" class="compare-line">{{compareText}}</view>
+
     <!-- 指标卡三：油 / 电分列（L 与 kWh 不能相加，问「平均油耗」必须能在这里看到） -->
     <view id="energyCard" class="metric-card">
       <view class="metric-col">

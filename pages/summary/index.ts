@@ -93,6 +93,8 @@ Page({
     focusEnergy: false,
     /** 指标卡三：油费合计 / 平均油耗 / 平均电耗 */
     fuelCostText: '',
+    /** 同比 / 环比说明（空字符串表示不显示） */
+    compareText: '',
     avgFuelText: '',
     avgEvText: ''
   },
@@ -200,6 +202,27 @@ Page({
     }
 
     const snap: SummarySnapshot = buildSummary(range, costs, refuels, consumptions, categories, cars);
+
+    /**
+     * 同比 / 环比：用户常问「跟去年比是涨了还是降了」，
+     * 页面只有一张今年的图，等于没回答——这里再算一次上一期，给一行对比。
+     * 只在「年 / 月」这种有明确上一期的区间下出现，全部时间和自定义区间不硬凑。
+     */
+    const prev = this.prevRangeOf(range);
+    let compareText = '';
+    if (prev) {
+      const last = buildSummary(prev.range, costs, refuels, consumptions, categories, cars);
+      const curTotal = snap.expense.total;
+      const lastTotal = last.expense.total;
+      if (lastTotal > 0) {
+        const delta = ((curTotal - lastTotal) / lastTotal) * 100;
+        compareText =
+          `较${prev.label} ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%` +
+          `（¥${lastTotal.toFixed(2)} → ¥${curTotal.toFixed(2)}）`;
+      } else if (curTotal > 0) {
+        compareText = `${prev.label}没有支出，本期 ¥${curTotal.toFixed(2)}`;
+      }
+    }
     const overview = buildOverview(storage, Date.now());
 
     const granularity: TrendGranularity = snap.trendGranularity;
@@ -221,6 +244,7 @@ Page({
       totalText: `¥${formatCompact(snap.expense.total)}`,
       perKmText: `¥${snap.expense.perKm.toFixed(3)}`,
       energyPercentText: `${snap.expense.energyPercent}%`,
+      compareText,
       fuelCostText: `¥${formatCompact(snap.energy.fuelCost)}`,
       // 没有有效区间时显示「--」：0.00 L/100km 会被当成「不烧油」
       avgFuelText: snap.energy.avgFuelConsumption > 0 ? snap.energy.avgFuelConsumption.toFixed(2) : '--',
@@ -284,6 +308,19 @@ Page({
   /** 滚到指定卡片（offsetTop 留一点顶部余量，别贴着导航栏） */
   scrollTo(selector: string) {
     (wx as any).pageScrollTo({ selector, duration: 300, offsetTop: -12 });
+  },
+
+  /** 上一期区间：年→去年、月→上个月（跨年自动回退）；其他区间返回 null */
+  prevRangeOf(range: StatsRange): { range: StatsRange; label: string } | null {
+    if (range.type === 'year') {
+      return { range: { type: 'year', year: range.year - 1 }, label: '去年' };
+    }
+    if (range.type === 'month') {
+      const y = range.month === 1 ? range.year - 1 : range.year;
+      const m = range.month === 1 ? 12 : range.month - 1;
+      return { range: { type: 'month', year: y, month: m }, label: '上个月' };
+    }
+    return null;
   },
 
   currentRange(): StatsRange {

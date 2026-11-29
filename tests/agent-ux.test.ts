@@ -166,3 +166,23 @@ describe('第六轮：单车统计落点与保险到期展示', () => {
     expect(wxml).toContain('expire-card');
   });
 });
+
+describe('第七批：总览同比 + 具体保养项定位', () => {
+  it('总览页有同比/环比（去年、上个月），并渲染在指标卡下方', () => {
+    const ts = read('pages/summary/index.ts');
+    expect(ts).toContain('prevRangeOf');
+    expect(ts).toContain('compareText');
+    // 年→去年、月→上个月，跨年要回退
+    expect(ts).toContain("label: '去年'");
+    expect(ts).toContain("label: '上个月'");
+
+    const wxml = read('pages/summary/index.wxml');
+    expect(wxml).toContain('compareText');
+    expect(wxml).toContain('compare-line');
+  });
+
+  it('SKILL 要求问到具体保养项时传 itemName', () => {
+    const md = read('skills/icar/SKILL.md');
+    expect(md).toContain('itemName');
+  });
+});
