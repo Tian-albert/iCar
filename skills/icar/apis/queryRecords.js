@@ -49,24 +49,40 @@ function buildRange(args) {
     return { type: 'all' };
 }
 /** 记录页的 query：页面靠它还原车辆、类别与区间，否则落进去是空白列表 */
-function recordsQuery(args, carName) {
+/**
+ * 落点页的 Tab：type / categoryName 决定打开哪个 Tab。
+ *
+ * 之前只按「有没有 category」判断，于是「上个月的支出记录」（type=cost）
+ * 会被送到「加油」Tab——页面打开了，但看到的不是支出，用户以为跳错了。
+ */
+function tabOf(args) {
+    if (args.categoryName)
+        return 'cost';
+    if (args.type === 'cost' || args.type === 'fuel' || args.type === 'maintain' || args.type === 'repair') {
+        return args.type;
+    }
+    return '';
+}
+/**
+ * 接力 query：**页面能直接消费的形态**。
+ *
+ * 页面只认 id / tab / category / start / end；这里把 rangeType+年月 先换算成
+ * start/end，否则「上个月」在页面上等于没筛（之前就是这么丢的）。
+ */
+function recordsQuery(args, carId, range) {
     const parts = [];
-    if (carName)
-        parts.push(`carName=${encodeURIComponent(carName)}`);
-    if (args.type && args.type !== 'all')
-        parts.push(`type=${args.type}`);
+    if (carId)
+        parts.push(`id=${encodeURIComponent(carId)}`);
+    const tab = tabOf(args);
+    if (tab)
+        parts.push(`tab=${tab}`);
     if (args.categoryName)
         parts.push(`category=${encodeURIComponent(args.categoryName)}`);
-    if (args.rangeType === 'year')
-        parts.push(`rangeType=year&year=${args.year || new Date().getFullYear()}`);
-    else if (args.rangeType === 'month') {
-        parts.push(`rangeType=month&year=${args.year || new Date().getFullYear()}&month=${args.month || new Date().getMonth() + 1}`);
+    // 区间一律转成具体起止日期；all 不带（否则页面拿到 1970 会当成筛过）
+    if (range.type !== 'all') {
+        const { start, end } = (0, stats_service_1.resolveRange)(range);
+        parts.push(`start=${ymd(start)}&end=${ymd(end)}`);
     }
-    else if (args.rangeType === 'custom' && args.startDate) {
-        parts.push(`rangeType=custom&start=${args.startDate}&end=${args.endDate || args.startDate}`);
-    }
-    else
-        parts.push('rangeType=all');
     return parts.join('&');
 }
 async function queryRecords(args = {}) {
@@ -223,7 +239,7 @@ async function queryRecords(args = {}) {
                 `最近 ${shown.length} 笔：${listText}。`;
     }
     const carName = matched.car ? matched.car.name : '';
-    const query = recordsQuery(args, carName);
+    const query = recordsQuery(args, matched.car ? matched.car.sourceId : '', range);
     return {
         isError: false,
         content: [{ type: 'text', text }],
@@ -244,14 +260,14 @@ async function queryRecords(args = {}) {
             var _a;
             return ({
                 query,
-                payload: {
-                    carId: carName ? ((_a = matched.car) === null || _a === void 0 ? void 0 : _a.sourceId) || '' : '',
-                    carName,
-                    tab: matched.car ? (catLabel ? 'cost' : 'fuel') : '',
-                    categoryName: catLabel,
-                    count: rows.length,
-                    rangeLabel: rangeText
-                }
+                payload: Object.assign({ carId: carName ? ((_a = matched.car) === null || _a === void 0 ? void 0 : _a.sourceId) || '' : '', carName, 
+                    // tab 同样看 type：支出记录要看的就是「支出」Tab，给 fuel 会被当成跳错
+                    tab: matched.car ? tabOf(args) : '', categoryName: catLabel, count: rows.length, rangeLabel: rangeText }, (range.type !== 'all'
+                    ? (() => {
+                        const r = (0, stats_service_1.resolveRange)(range);
+                        return { start: ymd(r.start), end: ymd(r.end) };
+                    })()
+                    : {}))
             });
         }
     };

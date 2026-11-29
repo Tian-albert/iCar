@@ -100,8 +100,29 @@ Page({
     }
 
     const category = q.category ? decodeURIComponent(q.category) : '';
-    const start = q.start ? new Date(q.start).getTime() : 0;
-    const end = q.end ? new Date(q.end).getTime() : 0;
+
+    /**
+     * 区间兼容两种写法：
+     *   start/end（新）  —— 接口已经把「上个月」换算成具体日期
+     *   rangeType+年月（旧）—— 早期接口只传这个，不兼容就变成「等于没筛」
+     * end 一定要扩到当天 23:59，否则「上个月最后一天」的记录会被漏掉。
+     */
+    const dayEnd = (ts: number) => new Date(ts).setHours(23, 59, 59, 999);
+    let start = q.start ? new Date(q.start).getTime() : 0;
+    let end = q.end ? dayEnd(new Date(q.end).getTime()) : 0;
+
+    if (!start) {
+      if (q.rangeType === 'month') {
+        const y = Number(q.year) || new Date().getFullYear();
+        const m = Number(q.month) || new Date().getMonth() + 1;
+        start = new Date(y, m - 1, 1).getTime();
+        end = dayEnd(new Date(y, m, 0).getTime());
+      } else if (q.rangeType === 'year') {
+        const y = Number(q.year) || new Date().getFullYear();
+        start = new Date(y, 0, 1).getTime();
+        end = dayEnd(new Date(y, 11, 31).getTime());
+      }
+    }
     (this as any)._filter = { start, end, categories: category ? [category] : [] };
     // 拆成两段存：类别只对「支出」Tab 生效，切到加油时筛选条不该还写着类别。
     // 不含车名——车名已经在页头显示，重复一次会把筛选条挤满
@@ -113,8 +134,11 @@ Page({
     const rangeText = q.start && q.end ? `${q.start.slice(5)} ~ ${q.end.slice(5)}` : '';
     const filterText = [carName, category, rangeText].filter(Boolean).join(' · ');
 
-    const tab = (['fuel', 'maintain', 'repair', 'cost'] as string[]).includes(q.tab)
-      ? q.tab
+    // tab 优先；早期接口只传 type（cost/fuel/maintain/repair），一并兼容——
+    // 「上个月的支出记录」以前就是被这处丢掉的，落到了「加油」Tab
+    const tabParam = q.tab || q.type || '';
+    const tab = (['fuel', 'maintain', 'repair', 'cost'] as string[]).includes(tabParam)
+      ? tabParam
       : category
         ? 'cost'
         : 'fuel';

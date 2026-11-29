@@ -1065,7 +1065,8 @@ describe('queryRecords', () => {
       endDate: '2026-11-27'
     });
     const { query } = res.handoff({ result: res } as any);
-    expect(query).toContain('carName=');
+    // 现在优先传 id：页面拿到编码过的中文车名容易匹配失败
+    expect(query).toContain('id=');
     expect(query).toContain('category=');
     expect(query).toContain('start=2026-11-01');
   });
@@ -1432,5 +1433,49 @@ describe('P0-4 加车/改名的接力 payload 带 carId 与 intent', () => {
     expect(payload.carId).toBeTruthy();
     expect(payload.intent).toBe('rename');
     expect(payload.changed).toContain('名称');
+  });
+});
+
+describe('查询落点：支出记录要去「支出」Tab（「小鹏 P7 上个月支出」）', () => {
+  it('type=cost + 上个月 → tab=cost 且区间换算成具体日期', async () => {
+    const { queryRecords } = loadApis();
+    const res = await queryRecords({ carName: '我的 CRV', type: 'cost', rangeType: 'month' });
+    expect(res.isError).toBe(false);
+
+    const { query, payload } = res.handoff({ result: res } as any);
+    expect(query).toContain('tab=cost');
+    expect(query).toContain('id=');
+    // 「上个月」必须落成 start/end，不然页面等于没筛
+    expect(query).toMatch(/start=\d{4}-\d{2}-\d{2}/);
+    expect(query).toMatch(/end=\d{4}-\d{2}-\d{2}/);
+    expect(payload.tab).toBe('cost');
+  });
+
+  it('type=fuel → tab=fuel；type=all → 不指定 Tab', async () => {
+    const { queryRecords } = loadApis();
+    const fuel = await queryRecords({ carName: '我的 CRV', type: 'fuel' });
+    expect(fuel.handoff({ result: fuel } as any).query).toContain('tab=fuel');
+
+    const all = await queryRecords({ carName: '我的 CRV' });
+    expect(all.handoff({ result: all } as any).query).not.toContain('tab=');
+  });
+
+  it('分类名优先于 type：停车 → 支出 Tab', async () => {
+    const { queryRecords } = loadApis();
+    const res = await queryRecords({ carName: '我的 CRV', categoryName: '停车' });
+    expect(res.handoff({ result: res } as any).query).toContain('tab=cost');
+  });
+});
+
+describe('「上个月支出记录」端到端：Tab + 自然月区间', () => {
+  it('rangeText=上个月 → start 是上月 1 号、end 是月末，且 tab=cost', async () => {
+    const { queryRecords } = loadApis();
+    const res = await queryRecords({ carName: '我的 CRV', type: 'cost', rangeText: '上个月' });
+    expect(res.isError).toBe(false);
+
+    const { query } = res.handoff({ result: res } as any);
+    expect(query).toContain('tab=cost');
+    expect(query).toMatch(/start=\d{4}-\d{2}-01/);
+    expect(query).toMatch(/end=\d{4}-\d{2}-(28|29|30|31)/);
   });
 });

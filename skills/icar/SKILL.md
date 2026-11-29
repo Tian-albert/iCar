@@ -195,7 +195,7 @@
 **怎么传参**
 - `carName`：见通用规则 1。**不传且有多辆车 → 汇总全部车**（合计 + 按车金额），不要再逐辆查。
 - `categoryName`：只要某个分类（停车/洗车/加油），比 `type` 更精确。
-- `type`：只说「加油记录」传 `fuel`，「保养记录」传 `maintain`，没限定就 `all`。
+- `type`：支出传 `cost`，加油 `fuel`，保养 `maintain`，没限定 `all`。
 - `rangeType` + 年月 / `startDate`：同 `queryStats`；「最近半个月」用 `custom`。
 - `limit`：用户要「全部」时也**不要超过 30**。
 

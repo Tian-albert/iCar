@@ -57,9 +57,44 @@ function holidayRange(text, now) {
     return null;
 }
 /**
+ * 自然月 / 自然年。
+ *
+ * 「上个月」是 10-01 至 10-31，不是「近 30 天」——两者差着好几天，
+ * 用户对账时一眼就看出不对。必须优先于「最近 N 天」这类规则。
+ */
+function calendarRange(text, now) {
+    const d = new Date(now);
+    const y = d.getFullYear();
+    const m = d.getMonth(); // 0-based
+    const build = (startTs, endTs, name) => {
+        const start = startOfDay(startTs);
+        const end = endOfDay(endTs);
+        const days = Math.round((startOfDay(end) - start) / 86400000) + 1;
+        return {
+            start,
+            end,
+            days,
+            label: `${ymd(start)} 至 ${ymd(end)}（${name}，共 ${days} 天）`
+        };
+    };
+    if (/上个月|上月/.test(text)) {
+        return build(new Date(y, m - 1, 1).getTime(), new Date(y, m, 0).getTime(), '上个月');
+    }
+    if (/这个月|本月|当月/.test(text)) {
+        return build(new Date(y, m, 1).getTime(), endOfDay(now), '这个月');
+    }
+    if (/去年|上一年/.test(text)) {
+        return build(new Date(y - 1, 0, 1).getTime(), new Date(y - 1, 11, 31).getTime(), '去年');
+    }
+    if (/今年|这一年|本年/.test(text)) {
+        return build(new Date(y, 0, 1).getTime(), endOfDay(now), '今年');
+    }
+    return null;
+}
+/**
  * 解析模糊时间。识别不了返回 null（调用方退回原区间，不要报错）。
  *
- * @param text 用户原话片段，如「这两天」「前阵子」
+ * @param text 用户原话片段，如「这两天」「上个月」「前阵子」
  * @param now  基准时间，默认当前
  */
 function resolveVagueRange(text, now = Date.now()) {
@@ -69,6 +104,10 @@ function resolveVagueRange(text, now = Date.now()) {
     const holiday = holidayRange(t, now);
     if (holiday)
         return holiday;
+    // 自然月/年优先：「上个月」不能被「最近 30 天」抢走
+    const calendar = calendarRange(t, now);
+    if (calendar)
+        return calendar;
     for (const rule of VAGUE_DAYS) {
         if (!rule.re.test(t))
             continue;

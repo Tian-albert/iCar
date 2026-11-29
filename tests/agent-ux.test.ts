@@ -255,3 +255,15 @@ describe('统计页日期换行 + 支出类别多选', () => {
     expect(wxml).toContain('可多选');
   });
 });
+
+describe('记录页参数兼容（「小鹏 P7 上个月支出」要落在支出 Tab）', () => {
+  it('兼容 tab / type 两种写法，end 扩到当天 23:59', () => {
+    const ts = read('pages/records/index.ts');
+    // 早期接口只传 type=cost，不兼容就会落到「加油」
+    expect(ts).toContain("q.tab || q.type");
+    // 区间兼容 rangeType+年月
+    expect(ts).toContain("q.rangeType === 'month'");
+    // 只取 0 点会漏掉最后一天的记录
+    expect(ts).toContain('setHours(23, 59, 59, 999)');
+  });
+});

@@ -59,3 +59,37 @@ describe('resolveVagueRange 口径表', () => {
     expect(resolveVagueRange('', NOW)).toBeNull();
   });
 });
+
+describe('自然月 / 自然年（「上个月」不是近 30 天）', () => {
+  const NOW = new Date(2026, 10, 29, 15, 0, 0).getTime(); // 2026-11-29
+
+  it('上个月 = 10-01 ~ 10-31，共 31 天', () => {
+    const r = resolveVagueRange('上个月', NOW)!;
+    expect(r.days).toBe(31);
+    expect(r.label).toContain('2026-10-01');
+    expect(r.label).toContain('2026-10-31');
+  });
+
+  it('这个月 = 11-01 ~ 今天', () => {
+    const r = resolveVagueRange('这个月', NOW)!;
+    expect(r.label).toContain('2026-11-01');
+    expect(r.days).toBe(29);
+  });
+
+  it('去年 = 整年 365 天', () => {
+    const r = resolveVagueRange('去年', NOW)!;
+    expect(r.days).toBe(365);
+    expect(r.label).toContain('2025-01-01');
+    expect(r.label).toContain('2025-12-31');
+  });
+
+  it('今年 = 01-01 ~ 今天', () => {
+    const r = resolveVagueRange('今年', NOW)!;
+    expect(r.label).toContain('2026-01-01');
+  });
+
+  it('「最近 30 天」不会被自然月规则抢走', () => {
+    const r = resolveVagueRange('最近 30 天', NOW)!;
+    expect(r.days).toBe(30);
+  });
+});
