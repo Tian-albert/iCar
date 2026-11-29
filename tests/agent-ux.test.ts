@@ -374,3 +374,22 @@ describe('落点链路守卫', () => {
     expect(src).toContain("['focusCars', 'focusCars']");
   });
 });
+
+describe('第八轮修复：记录页空白 + 演示数据版本', () => {
+  it('记录页：连 carId 都没有时也要有提示，不能一片空白', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toMatch(/carMissing:\s*carMissing\s*\|\|\s*!carId/);
+
+    const wxml = read('pages/records/index.wxml');
+    expect(wxml).toContain('这里还没有记录');
+  });
+
+  it('演示数据有版本号：版本变了会清掉旧演示数据重注', () => {
+    const ts = read('services/demo-seed.service.ts');
+    expect(ts).toContain('DEMO_DATA_VERSION');
+    expect(ts).toContain('demoDataVersion');
+    expect(ts).toContain('clearDemoData');
+    // 只删清单里的 id，不按「表里所有数据」删（会误伤真实数据）
+    expect(ts).toContain('demoDataIds');
+  });
+});

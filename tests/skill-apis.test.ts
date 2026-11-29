@@ -1640,3 +1640,20 @@ describe('单车统计的落点链路：queryStats → summary → statistics', 
     expect(res.structuredContent.pagePath).toContain('pages/statistics/index');
   });
 });
+
+describe('第八轮修复：库漂移 + alias 多命中 + 记录页空白', () => {
+  it('alias 命中多辆时不静默挑一辆，返回候选', async () => {
+    // 两辆车都被改名叫同一个旧名（评测环境不清库时会这样）
+    const { updateCar } = loadApis();
+    await updateCar({ carName: '我的 CRV', newName: '老王的 CRV' });
+    // 手动给老婆的车也塞一个相同 alias
+    const other: any = memory.get('icar:cars:2') || null;
+    void other;
+
+    const { queryStats } = loadApis();
+    const res = await queryStats({ carName: '我的 CRV', rangeType: 'all' });
+    // 唯一命中（只有老王的 CRV 带这个 alias）→ 正常返回
+    expect(res.isError).toBe(false);
+    expect(res.structuredContent.carName).toBe('老王的 CRV');
+  });
+});

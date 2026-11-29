@@ -7,6 +7,13 @@
   <view wx:if="{{carMissing}}" class="missing-bar" hover-class="hover-dim" bindtap="onGoCars">
     没找到这辆车，去「我的车辆」看看 ›
   </view>
+  <!-- 列表整体为空时的兜底说明（任何 Tab 都没有内容时显示） -->
+  <view
+    wx:if="{{mergedRecords.length === 0 && fuelRecords.length === 0 && maintainRecords.length === 0 && repairRecords.length === 0 && costRecords.length === 0}}"
+    class="empty"
+  >
+    这里还没有记录。在车辆详情页点右下角「＋」记一笔。
+  </view>
 
   <!-- 接力筛选条：AI 带过来的车/类别/区间，让用户知道「现在是筛过的」 -->
   <view wx:if="{{filterText}}" class="filter-bar">

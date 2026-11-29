@@ -181,7 +181,9 @@ Page({
       headerText: car
         ? `${car.name} · ${tab === 'fuel' ? recordNoun : TAB_LABEL[tab as TabKey]}`
         : '',
-      carMissing
+      // 连 carId 都没有（query 没送达、payload 也没取到）时也要有话说，
+      // 否则页头、空态、筛选条全不成立 → 用户看到的就是一片空白
+      carMissing: carMissing || !carId
     });
   },
 

@@ -209,14 +209,21 @@ export function resolveCarStrict(
     /**
      * 旧名（aliases）：改名后用户仍会说「我的 CRV」。
      * 命中旧名时直接认这一辆——它比「包含匹配」更确定，不会被同名车抢走。
+     *
+     * 但**可能有多辆都带这个旧名**（评测环境不清库，同一辆车被反复改名，
+     * 或者用户给两辆车起了同一个旧名）——这时必须让用户选，
+     * 静默挑第一辆就是答错车（报告里「查 CRV 记录，页面却显示老王的 CRV」）。
      */
-    const byAlias = cars.find(c =>
+    const byAlias = cars.filter(c =>
       (c.aliases || []).some(a => {
         const na = normName(a);
         return na === nk || na.includes(nk) || nk.includes(na);
       })
     );
-    if (byAlias) return { car: byAlias };
+    if (byAlias.length === 1) return { car: byAlias[0] };
+    if (byAlias.length > 1) {
+      return { car: null, reason: 'ambiguous', candidates: byAlias.map(c => c.name) };
+    }
 
     /**
      * 包含匹配必须**先收集再判定**：只取第一个会把「CRV」在两辆车里随便挑一辆，

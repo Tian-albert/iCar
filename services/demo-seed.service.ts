@@ -10,6 +10,11 @@
 //   ① envVersion === 'release' 永不注入（正式版用户的隐私承诺不破）；
 //   ② 已有车辆不注入（不覆盖真机上的真实数据）；
 //   ③ meta.demoSeededAt 已存在不注入（用户删光演示数据 = 想要空库，尊重）。
+//
+// 另有一条「演示数据版本」闸：种子数据的**版本号变了**（车名改了、数量变了、
+// 字段变了）时，把上一版注入的演示数据清掉再重注。
+// 不这么做的话，评测环境会一直用第一次注入的旧库——上一轮把「我的 CRV」改名成
+// 「老王的 CRV」后，下一轮的用例还在问「我的 CRV」，车名从此对不上。
 import { StorageAdapter } from '../repositories/storage.adapter';
 import { Car } from '../types/models';
 import { createCar } from './car.service';
@@ -17,6 +22,14 @@ import { saveCost } from './cost.service';
 import { addMaintain, saveMaintainHandle } from './maintain-record.service';
 import { saveRefuel } from './refuel.service';
 import { serviceError } from './service-error';
+
+/**
+ * 演示数据版本。
+ *
+ * **改动种子数据（车名 / 车辆数量 / 保养项 / 分类）时必须 +1**——
+ * 否则旧环境里的演示数据不会刷新，车名会对不上。
+ */
+export const DEMO_DATA_VERSION = 2;
 
 /** 小程序运行环境（与 wx.getAccountInfoSync().miniProgram.envVersion 对齐） */
 export type MiniEnv = 'develop' | 'trial' | 'release';
@@ -51,19 +64,92 @@ function atMonth(offset: number, day: number): number {
 export function seedDemoDataIfNeeded(storage: StorageAdapter, envVersion: string | undefined): boolean {
   // 闸 1：正式版永不注入
   if (envVersion === 'release') return false;
-  // 闸 2：已有车辆说明是真实数据，不覆盖
-  if (storage.list<Car>('cars').some(c => !c.deleted)) return false;
 
-  const meta = storage.getMeta<{ schemaVersion?: number; demoSeededAt?: number }>();
-  // 闸 3：注入过一次就不再来（用户删光演示数据 = 想要空库）
-  if (meta.demoSeededAt) return false;
+  const meta = storage.getMeta<{
+    schemaVersion?: number;
+    demoSeededAt?: number;
+    demoDataVersion?: number;
+    demoDataIds?: Record<string, string[]>;
+  }>();
   // 迁移未完成时不写（此时各表 schema 可能还是旧格式）
   if (!meta.schemaVersion) return false;
 
+  // 闸 4：演示数据版本变了 → 清掉上一版演示数据，重新注入。
+  // 旧库里的车名/数量已经过时（评测环境每轮都往上追加车），不刷新就一直对不上。
+  const stale = meta.demoSeededAt && meta.demoDataVersion !== DEMO_DATA_VERSION;
+  if (stale) {
+    clearDemoData(storage, meta.demoDataIds);
+    seedDemoData(storage);
+    storage.setMeta({
+      ...meta,
+      demoSeededAt: Date.now(),
+      demoDataVersion: DEMO_DATA_VERSION,
+      demoDataIds: collectDemoIds(storage)
+    });
+    return true;
+  }
+
+  // 闸 2：已有车辆说明是真实数据，不覆盖
+  if (storage.list<Car>('cars').some(c => !c.deleted)) return false;
+  // 闸 3：注入过一次就不再来（用户删光演示数据 = 想要空库）
+  if (meta.demoSeededAt) return false;
+
   seedDemoData(storage);
   // 展开合并：meta 里还有 schemaVersion 等字段，整体覆盖会抹掉迁移版本号
-  storage.setMeta({ ...meta, demoSeededAt: Date.now() });
+  storage.setMeta({
+    ...meta,
+    demoSeededAt: Date.now(),
+    demoDataVersion: DEMO_DATA_VERSION,
+    demoDataIds: collectDemoIds(storage)
+  });
   return true;
+}
+
+/** 演示数据涉及的数据表 */
+const DEMO_TABLES = [
+  'cars',
+  'costs',
+  'refuels',
+  'maintains',
+  'maintainHandles',
+  'maintainLogs',
+  'repairs'
+] as const;
+
+/**
+ * 收集当前库里所有记录的 id —— 注入演示数据后调用，作为「这份数据是演示数据」的凭据。
+ *
+ * 用清单而不是「按名字/车名识别」：演示数据里的车名可能被用户改过，
+ * 按名字删会漏；用 id 清单则精确无歧义。
+ */
+function collectDemoIds(storage: StorageAdapter): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const table of DEMO_TABLES) {
+    out[table] = storage.list<{ sourceId: string }>(table).map(r => r.sourceId);
+  }
+  return out;
+}
+
+/**
+ * 清掉上一版注入的演示数据。
+ *
+ * 只删清单里记着的 id —— 不能按「表里所有数据」删，真实用户的数据会被误伤。
+ * 清单缺失（旧版本注入的）就什么都不删，宁可留着也不误伤。
+ */
+function clearDemoData(storage: StorageAdapter, ids?: Record<string, string[]>): void {
+  if (!ids) return;
+  for (const table of DEMO_TABLES) {
+    const list = ids[table];
+    if (!list || !list.length) continue;
+    for (const id of list) {
+      try {
+        // 软删：记录还在库里但对用户不可见（storage 没有硬删接口）
+        storage.softDelete(table, id);
+      } catch (e) {
+        // 删不掉就跳过：清理失败不该阻断重新注入
+      }
+    }
+  }
 }
 
 /**
