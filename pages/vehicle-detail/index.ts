@@ -7,7 +7,7 @@ import { getMaintainProgress, ensureMaintainTemplates } from '../../services/mai
 import { formatRemainText, isRemainOverdue } from '../../domain/maintain.service';
 import { buildStats } from '../../domain/stats.service';
 import { displayIcon, isImageIcon } from '../../utils/icons';
-import { formatDateTime, formatDate } from '../../utils/date';
+import { formatDateTime, formatDate, serviceDaysSince } from '../../utils/date';
 import { FuelConsumption, RefuelLog } from '../../types/models';
 import { safeBack } from '../../utils/safe-back';
 import { resolveAgentParams } from '../../utils/agent-handoff';
@@ -66,6 +66,8 @@ Page({
     recordNoun: '加油',
     mileageHelpText: MILEAGE_HELP_FUEL,
     mileages: 0,
+    /** 头部第二行：当前里程 + 服役天数 */
+    mileageLine: '',
     /** 保险到期文案（空串表示未设置，页面隐藏该行） */
     insuranceText: '',
     /** 年检到期文案 */
@@ -207,6 +209,8 @@ Page({
       recordNoun,
       mileageHelpText: isEvCar ? MILEAGE_HELP_EV : MILEAGE_HELP_FUEL,
       mileages: car.mileages,
+      // 服役天数：购车日没填就不显示这一段，避免出现「已服役 0 天」
+      mileageLine: buildMileageLine(car.mileages, serviceDaysSince(car.initDate, Date.now())),
       // 到期提醒：保险 / 年检（评测场景要求「车辆相关到期提醒」不只保养）
       insuranceText: expireTextOf(car.insuranceExpire, Date.now()),
       inspectText: expireTextOf(car.inspectExpire, Date.now()),
@@ -270,6 +274,12 @@ Page({
     wx.navigateTo({ url: `/pages/records/index?id=${this.data.carId}&tab=fuel` });
   }
 });
+
+/** 头部第二行：当前里程 + 服役天数（购车日未填时只显示里程） */
+function buildMileageLine(mileages: number, days: number | null): string {
+  const base = `当前里程 ${mileages} km`;
+  return days === null ? base : `${base} · 已服役 ${days} 天`;
+}
 
 /** 到期日 → 「2027-03-01（剩 93 天）」；未设置返回空串（页面据此隐藏该行） */
 function expireTextOf(ts: number | undefined, now: number): string {

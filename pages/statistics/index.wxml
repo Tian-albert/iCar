@@ -6,13 +6,22 @@
       <view hover-class="hover-dim" class="seg {{rangeType === 'month' ? 'seg-active' : ''}}" data-type="month" bindtap="onRangeChange">月</view>
       <view hover-class="hover-dim" class="seg {{rangeType === 'year' ? 'seg-active' : ''}}" data-type="year" bindtap="onRangeChange">年</view>
       <view hover-class="hover-dim" class="seg {{rangeType === 'all' ? 'seg-active' : ''}}" data-type="all" bindtap="onRangeChange">全部</view>
+      <view hover-class="hover-dim" class="seg {{rangeType === 'custom' ? 'seg-active' : ''}}" data-type="custom" bindtap="onRangeChange">区间</view>
     </view>
     <view class="range-pickers">
-      <picker wx:if="{{rangeType !== 'all'}}" range="{{years}}" value="{{yearIndex}}" bindchange="onYearChange">
+      <picker wx:if="{{rangeType === 'year' || rangeType === 'month'}}" range="{{years}}" value="{{yearIndex}}" bindchange="onYearChange">
         <view class="picker-value">{{year}}年 ▾</view>
       </picker>
       <picker wx:if="{{rangeType === 'month'}}" range="{{months}}" value="{{month - 1}}" bindchange="onMonthChange">
         <view class="picker-value">{{month}}月 ▾</view>
+      </picker>
+      <!-- 任意区间：起止日期各自一个日期选择器 -->
+      <picker wx:if="{{rangeType === 'custom'}}" mode="date" value="{{startDate}}" end="{{today}}" bindchange="onStartDateChange">
+        <view class="picker-value">{{startDate}} ▾</view>
+      </picker>
+      <text wx:if="{{rangeType === 'custom'}}" class="range-dash">~</text>
+      <picker wx:if="{{rangeType === 'custom'}}" mode="date" value="{{endDate}}" end="{{today}}" bindchange="onEndDateChange">
+        <view class="picker-value">{{endDate}} ▾</view>
       </picker>
     </view>
   </view>

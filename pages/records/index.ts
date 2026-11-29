@@ -6,7 +6,7 @@ import { listRepairs, removeRepair } from '../../services/repair.service';
 import { listCosts, listCategories, removeCost } from '../../services/cost.service';
 import { displayIcon, isImageIcon } from '../../utils/icons';
 import { getCar, listCars } from '../../services/car.service';
-import { formatDateTime } from '../../utils/date';
+import { formatDateTime, formatDate } from '../../utils/date';
 import { resolveAgentParams } from '../../utils/agent-handoff';
 import { Cost, FuelConsumption, RefuelLog } from '../../types/models';
 
@@ -45,7 +45,19 @@ Page({
     /** 页头上下文：车名 · Tab（空表示未指定车） */
     headerText: '',
     /** 接力带了车 id 但库里没有这辆车 */
-    carMissing: false
+    carMissing: false,
+    /** 普通用户筛选面板 */
+    filterOpen: false,
+    /** 面板里选中的类别（仅支出 Tab 生效） */
+    pickCategory: '',
+    /** 面板里选中的时间档：month / lastMonth / recent30 / custom */
+    pickTime: '' as string,
+    pickStart: '',
+    pickEnd: '',
+    /** 可选类别（支出分类） */
+    categoryOptions: [] as string[],
+    /** 当前是否有生效的筛选（用于入口红点） */
+    hasFilter: false
   },
   onLoad(options: Record<string, string>) {
     // 三层兜底：URL → handoff.query → handoff.payload（平台不保证 query 送达）
@@ -91,6 +103,10 @@ Page({
     const start = q.start ? new Date(q.start).getTime() : 0;
     const end = q.end ? new Date(q.end).getTime() : 0;
     (this as any)._filter = { start, end, category };
+    // 拆成两段存：类别只对「支出」Tab 生效，切到加油时筛选条不该还写着类别。
+    // 不含车名——车名已经在页头显示，重复一次会把筛选条挤满
+    (this as any)._filterCat = category;
+    (this as any)._filterRangeText = q.start && q.end ? `${q.start.slice(5)} ~ ${q.end.slice(5)}` : '';
     // 刚记完一笔：进页面后滚到最新一条（列表按时间倒序，最新在最上）
     (this as any)._scrollNew = q.new === '1';
 
@@ -127,9 +143,19 @@ Page({
   },
 
   /** 清掉接力带来的筛选，回到这辆车的全部记录 */
+  /** 清除筛选：接力带来的与用户自己选的都清掉，面板选择一并复位 */
   onClearFilter() {
     (this as any)._filter = {};
-    this.setData({ filterText: '' });
+    (this as any)._filterCat = '';
+    (this as any)._filterRangeText = '';
+    this.setData({
+      filterText: '',
+      hasFilter: false,
+      pickCategory: '',
+      pickTime: '',
+      pickStart: '',
+      pickEnd: ''
+    });
     this.load();
   },
 
@@ -279,7 +305,116 @@ Page({
     };
 
     this.renderTab(this.data.activeTab as TabKey);
-  }
+
+    // 筛选条文案带上条数：「停车 · 11-01 ~ 11-29 · 12 条」比只有条件更好核对
+    const catPart = this.data.activeTab === 'cost' ? (this as any)._filterCat || '' : '';
+    const base = [catPart, (this as any)._filterRangeText || ''].filter(Boolean).join(' · ');
+    const count = (self.allRecords[this.data.activeTab as TabKey] || []).length;
+    this.setData({ filterText: base ? `${base} · ${count} 条` : '', hasFilter: !!base });
+  },
+
+  // ---------------- 普通用户筛选（与 AI 接力共用同一套 _filter） ----------------
+
+  /** 打开面板：按当前生效的筛选回填，避免「打开是空的、应用却清掉了原来的条件」 */
+  onOpenFilter() {
+    const storage = getStorage();
+    const f: { start?: number; end?: number; category?: string } = (this as any)._filter || {};
+    const options = listCategories(storage)
+      .filter(c => !c.presetType && c.visible !== false && !c.deleted)
+      .map(c => c.name);
+
+    this.setData({
+      filterOpen: true,
+      categoryOptions: options,
+      pickCategory: f.category || '',
+      pickTime: f.start && f.end ? 'custom' : '',
+      pickStart: f.start ? formatDate(f.start) : '',
+      pickEnd: f.end ? formatDate(f.end) : ''
+    });
+  },
+
+  onCloseFilter() {
+    this.setData({ filterOpen: false });
+  },
+
+  /** 类别单选：再点一次取消 */
+  onPickCategory(e: WechatMiniprogram.TouchEvent) {
+    const name = String(e.currentTarget.dataset.name || '');
+    this.setData({ pickCategory: this.data.pickCategory === name ? '' : name });
+  },
+
+  onPickTime(e: WechatMiniprogram.TouchEvent) {
+    const t = String(e.currentTarget.dataset.time || '');
+    if (t === 'custom') {
+      const now = Date.now();
+      this.setData({
+        pickTime: 'custom',
+        pickStart: this.data.pickStart || formatDate(now - 29 * 86400000),
+        pickEnd: this.data.pickEnd || formatDate(now)
+      });
+      return;
+    }
+    this.setData({ pickTime: this.data.pickTime === t ? '' : t });
+  },
+
+  onPickStart(e: WechatMiniprogram.PickerChange) {
+    const pickStart = String(e.detail.value);
+    const pickEnd = pickStart > this.data.pickEnd ? pickStart : this.data.pickEnd;
+    this.setData({ pickStart, pickEnd });
+  },
+
+  onPickEnd(e: WechatMiniprogram.PickerChange) {
+    const pickEnd = String(e.detail.value);
+    const pickStart = pickEnd < this.data.pickStart ? pickEnd : this.data.pickStart;
+    this.setData({ pickStart, pickEnd });
+  },
+
+  /** 时间档 → 时间戳区间（首尾含当天） */
+  resolvePickRange(): { start: number; end: number } {
+    const now = new Date();
+    const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+    const t = this.data.pickTime;
+
+    if (t === 'month') {
+      return { start: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), end: endOfDay(now) };
+    }
+    if (t === 'lastMonth') {
+      const s = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const e = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { start: s.getTime(), end: endOfDay(e) };
+    }
+    if (t === 'recent30') {
+      return {
+        start: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime(),
+        end: endOfDay(now)
+      };
+    }
+    if (t === 'custom' && this.data.pickStart && this.data.pickEnd) {
+      const s = new Date(this.data.pickStart).getTime();
+      const e = endOfDay(new Date(this.data.pickEnd));
+      return { start: Math.min(s, e), end: Math.max(s, e) };
+    }
+    return { start: 0, end: 0 };
+  },
+
+  onApplyFilter() {
+    // 类别只在「支出」Tab 有意义：加油/保养/维修本身就是类别
+    const category = this.data.activeTab === 'cost' ? this.data.pickCategory : '';
+    const range = this.resolvePickRange();
+    (this as any)._filter = { start: range.start, end: range.end, category };
+    (this as any)._filterCat = category;
+    (this as any)._filterRangeText =
+      range.start && range.end
+        ? `${formatDate(range.start).slice(5)} ~ ${formatDate(range.end).slice(5)}`
+        : '';
+
+    this.setData({ filterOpen: false });
+    this.load();
+  },
+
+  onResetFilter() {
+    this.setData({ pickCategory: '', pickTime: '', pickStart: '', pickEnd: '' });
+  },
 });
 
 function buildFuelRecords(refuels: RefuelLog[], segs: FuelConsumption[]) {

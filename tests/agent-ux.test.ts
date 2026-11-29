@@ -186,3 +186,50 @@ describe('第七批：总览同比 + 具体保养项定位', () => {
     expect(md).toContain('itemName');
   });
 });
+
+describe('界面四项改造（2026-11-29）', () => {
+  it('车辆统计页：支持任意区间（第 4 个维度 + 起止日期）', () => {
+    const wxml = read('pages/statistics/index.wxml');
+    expect(wxml).toContain('data-type="custom"');
+    expect(wxml).toContain('mode="date"');
+    expect(wxml).toContain('onStartDateChange');
+
+    const ts = read('pages/statistics/index.ts');
+    expect(ts).toContain("rangeType === 'custom'");
+    expect(ts).toContain('parseDate');
+    // 区间点击后要有默认值，不能给两个空 picker
+    expect(ts).toContain('onStartDateChange');
+  });
+
+  it('设置页底部不再重复显示版本号', () => {
+    const wxml = read('pages/user/index.wxml');
+    expect(wxml).not.toContain('class="version"');
+    const wxss = read('pages/user/index.wxss');
+    expect(wxss).not.toMatch(/^\.version\s*\{/m);
+  });
+
+  it('车辆详情头部显示服役天数，购车日缺失时不显示', () => {
+    const ts = read('pages/vehicle-detail/index.ts');
+    expect(ts).toContain('serviceDaysSince');
+    expect(ts).toContain('buildMileageLine');
+    // null 时只给里程，不出现「已服役 0 天」
+    expect(ts).toContain('days === null ? base');
+
+    const wxml = read('pages/vehicle-detail/index.wxml');
+    expect(wxml).toContain('mileageLine');
+  });
+
+  it('记录页普通用户筛选：入口 + 面板 + 复用同一套 _filter', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toContain('onOpenFilter');
+    expect(ts).toContain('onApplyFilter');
+    expect(ts).toContain('resolvePickRange');
+    // 类别只对支出 Tab 生效
+    expect(ts).toContain("activeTab === 'cost' ? this.data.pickCategory");
+
+    const wxml = read('pages/records/index.wxml');
+    expect(wxml).toContain('filter-entry');
+    expect(wxml).toContain('filter-sheet');
+    expect(wxml).toContain('pick-on');
+  });
+});

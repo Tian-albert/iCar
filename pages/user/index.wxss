@@ -103,9 +103,4 @@
 .share-cover::after {
   border: none;
 }
-.version {
-  margin-top: 40rpx;
-  text-align: center;
-  font-size: 24rpx;
-  color: var(--color-text-3);
-}
+/* 底部版本号已移除：版本只在「关于」显示一次 */

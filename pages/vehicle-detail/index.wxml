@@ -6,7 +6,7 @@
     <text wx:else class="header-car">{{carIcon}}</text>
     <view class="header-info">
       <view class="header-name">{{carName}}</view>
-      <view class="header-mileage">当前里程 {{mileages}} km</view>
+      <view class="header-mileage">{{mileageLine}}</view>
 <!--
   0 里程的车（新增时没填里程）整页数字都是 0，看起来像空白页；
   在这里给一个明确的补录入口，顺便让「每公里成本」恢复正常。

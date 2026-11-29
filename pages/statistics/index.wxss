@@ -207,3 +207,10 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* 区间模式下的分隔符 */
+.range-dash {
+  padding: 0 6rpx;
+  font-size: 24rpx;
+  color: var(--color-text-3);
+}

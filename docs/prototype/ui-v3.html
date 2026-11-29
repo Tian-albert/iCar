@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>车记 iCar · 四项界面改造原型</title>
+<style>
+  :root{
+    --primary:#3B6FF6; --primary-light:#EAF0FF;
+    --bg:#F2F4F7; --card:#fff;
+    --t1:#1A1D24; --t2:#4B5563; --t3:#8B93A1;
+    --line:#EBEEF3; --fill:#F3F5F9;
+    --danger:#F5474F; --warn:#E8912A; --ok:#22A06B;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:32px 24px 64px;background:#E9ECF1;
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--t1);
+  }
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--t3);font-size:13px;margin-bottom:28px}
+  .grid{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+  .col{width:340px}
+  .col > h2{font-size:15px;margin:0 0 4px}
+  .col > .note{font-size:12px;color:var(--t3);margin:0 0 12px;min-height:34px}
+  .phone{
+    width:340px;height:660px;background:var(--bg);border-radius:28px;
+    box-shadow:0 12px 32px rgba(20,30,60,.14);overflow:hidden;position:relative;
+    border:6px solid #12203a;
+  }
+  .nav{height:44px;display:flex;align-items:center;justify-content:center;background:var(--bg);
+    font-weight:600;font-size:15px;position:relative}
+  .nav .back{position:absolute;left:14px;color:var(--t2);font-size:18px}
+  .scroll{height:calc(100% - 44px);overflow-y:auto;padding:12px 14px 28px}
+  .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;
+    box-shadow:0 1px 2px rgba(20,30,60,.04)}
+  .sec{font-size:12px;color:var(--t3);margin:14px 4px 8px}
+
+  /* 通用 tab */
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tab{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:13px;
+    background:var(--fill);color:var(--t2);transition:.15s}
+  .tab.on{background:var(--primary);color:#fff;font-weight:600}
+  .tab .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--primary);
+    margin-left:4px;vertical-align:3px}
+  .tab.on .dot{background:#fff}
+
+  /* 指标 */
+  .metrics{display:flex}
+  .m{flex:1;text-align:center}
+  .m .v{font-size:19px;font-weight:700;letter-spacing:-.4px}
+  .m .l{font-size:11px;color:var(--t3);margin-top:2px}
+  .compare{margin:-4px 4px 12px;font-size:11px;color:var(--t3)}
+
+  /* 图表占位 */
+  .chart{height:86px;display:flex;align-items:flex-end;gap:5px;padding-top:8px}
+  .bar{flex:1;background:#C9D8FF;border-radius:4px 4px 0 0}
+  .bar.hi{background:var(--primary)}
+
+  /* 日期选择 */
+  .pickers{display:flex;gap:8px;margin-bottom:10px}
+  .picker{flex:1;background:var(--card);border-radius:10px;padding:9px 12px;font-size:13px;
+    display:flex;justify-content:space-between;color:var(--t1);
+    box-shadow:0 1px 2px rgba(20,30,60,.05)}
+  .picker span{color:var(--t3);font-size:11px}
+  .new-badge{display:inline-block;background:var(--primary);color:#fff;font-size:10px;
+    padding:1px 6px;border-radius:6px;vertical-align:2px;margin-left:6px}
+
+  /* 记录行 */
+  .row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .ic{width:30px;height:30px;border-radius:9px;background:var(--fill);display:flex;
+    align-items:center;justify-content:center;font-size:15px}
+  .row .mid{flex:1;min-width:0}
+  .row .t{font-size:13px}
+  .row .s{font-size:11px;color:var(--t3);margin-top:1px}
+  .row .amt{font-size:14px;font-weight:600}
+
+  /* 设置列表 */
+  .list{background:var(--card);border-radius:16px;overflow:hidden}
+  .li{display:flex;align-items:center;padding:14px;border-bottom:1px solid var(--line);font-size:14px}
+  .li:last-child{border-bottom:0}
+  .li .r{margin-left:auto;color:var(--t3);font-size:12px;display:flex;align-items:center;gap:6px}
+  .li .chev{color:#C7CDD8}
+  .li .tag{background:var(--danger);color:#fff;font-size:9px;padding:1px 5px;border-radius:5px}
+
+  .deleted{
+    margin-top:10px;padding:12px;border:1px dashed var(--danger);border-radius:12px;
+    background:#FFF5F5;color:var(--danger);font-size:12px;text-align:center;
+    text-decoration:line-through;
+  }
+  .hintbox{margin-top:8px;font-size:11px;color:var(--danger);text-align:center}
+
+  /* 详情头部 */
+  .hero{display:flex;gap:12px;align-items:center}
+  .hero .car{font-size:34px}
+  .hero .nm{font-size:17px;font-weight:700}
+  .hero .mt{font-size:12px;color:var(--t2);margin-top:3px}
+  .hero .mt b{color:var(--t1);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{font-size:11px;padding:3px 9px;border-radius:8px;background:var(--fill);color:var(--t2)}
+
+  /* 筛选面板 */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;
+    padding:14px 14px 16px;box-shadow:0 -8px 24px rgba(20,30,60,.12)}
+  .sheet h3{margin:0 0 10px;font-size:14px;display:flex;align-items:center}
+  .sheet h3 .x{margin-left:auto;color:var(--t3);font-size:16px}
+  .fld{font-size:11px;color:var(--t3);margin:10px 0 6px}
+  .chips-wrap{display:flex;flex-wrap:wrap;gap:7px}
+  .pick{font-size:12px;padding:6px 12px;border-radius:9px;background:var(--fill);color:var(--t2)}
+  .pick.on{background:var(--primary-light);color:var(--primary);font-weight:600;
+    box-shadow:inset 0 0 0 1px var(--primary)}
+  .sheet-actions{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;text-align:center;padding:11px 0;border-radius:12px;font-size:14px}
+  .btn.ghost{background:var(--fill);color:var(--t2)}
+  .btn.main{background:var(--primary);color:#fff;font-weight:600}
+
+  .filter-bar{display:flex;align-items:center;justify-content:space-between;background:var(--primary-light);
+    color:var(--primary);border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:10px}
+  .filter-bar .clr{color:var(--t2);text-decoration:underline}
+
+  .funnel{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--primary)}
+  .tabs-line{display:flex;align-items:center;gap:8px}
+  .dotmark{position:absolute;top:8px;right:10px;width:6px;height:6px;border-radius:50%;background:var(--danger)}
+  .mask{position:absolute;inset:0;background:rgba(16,24,40,.35)}
+</style>
+</head>
+<body>
+<h1>四项界面改造 · 原型（待确认）</h1>
+<p class="sub">全部为静态示意，仅表达布局与交互；点击不生效。确认后再改代码。</p>
+
+<div class="grid">
+
+  <!-- ① 车辆统计页：区间 -->
+  <div class="col">
+    <h2>① 车辆统计页支持任意区间 <span class="new-badge">新增</span></h2>
+    <p class="note">在「月 / 年 / 全部」右侧加一个「区间」，选中后出现起止日期选择，默认最近 30 天。</p>
+    <div class="phone">
+      <div class="nav"><span class="back">‹</span>我的 CRV · 统计</div>
+      <div class="scroll">
+        <div class="tabs">
+          <div class="tab">月</div>
+          <div class="tab">年</div>
+          <div class="tab">全部</div>
+          <div class="tab on">区间<span class="dot"></span></div>
+        </div>
+
+        <div class="pickers">
+          <div class="picker"><span>起</span>2026-11-01</div>
+          <div class="picker"><span>止</span>2026-11-29</div>
+        </div>
+
+        <div class="card">
+          <div class="metrics">
+            <div class="m"><div class="v">¥2,180</div><div class="l">总支出</div></div>
+            <div class="m"><div class="v">¥0.482</div><div class="l">每公里</div></div>
+            <div class="m"><div class="v">8.02</div><div class="l">油耗 L/100km</div></div>
+          </div>
+        </div>
+        <div class="compare">较上一段（10-02 ~ 10-31）+8.6%（¥2,007 → ¥2,180）</div>
+
+        <div class="sec">费用走势</div>
+        <div class="card">
+          <div class="chart">
+            <div class="bar" style="height:34%"></div><div class="bar" style="height:52%"></div>
+            <div class="bar hi" style="height:78%"></div><div class="bar" style="height:40%"></div>
+            <div class="bar" style="height:62%"></div><div class="bar" style="height:28%"></div>
+            <div class="bar" style="height:70%"></div>
+          </div>
+        </div>
+
+        <div class="sec">分类支出</div>
+        <div class="card">
+          <div class="row"><div class="ic">⛽</div><div class="mid"><div class="t">加油</div><div class="s">6 次 · 共 46 升</div></div><div class="amt">¥368</div></div>
+          <div class="row"><div class="ic">🅿️</div><div class="mid"><div class="t">停车</div><div class="s">9 次</div></div><div class="amt">¥135</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 设置页去版本号 -->
+  <div class="col">
+    <h2>② 设置页底部删掉版本号</h2>
+    <p class="note">「关于」行右侧已有 v1.2.1，底部再写一遍是重复。只删这一行，页面底部留白收掉。</p>
+    <div class="phone">
+      <div class="nav"><span class="back">‹</span>设置</div>
+      <div class="scroll">
+        <div class="list">
+          <div class="li">车辆管理<span class="r"><span class="tag">NEW</span><span class="chev">›</span></span></div>
+          <div class="li">支出分类管理<span class="r"><span class="chev">›</span></span></div>
+          <div class="li">保养项管理<span class="r"><span class="chev">›</span></span></div>
+        </div>
+        <div class="sec">数据</div>
+        <div class="list">
+          <div class="li">数据导入导出<span class="r"><span class="chev">›</span></span></div>
+          <div class="li">回收站<span class="r"><span class="chev">›</span></span></div>
+        </div>
+        <div class="sec">其他</div>
+        <div class="list">
+          <div class="li">常见问题<span class="r"><span class="chev">›</span></span></div>
+          <div class="li">关于<span class="r">v1.2.1<span class="chev">›</span></span></div>
+        </div>
+
+        <div class="deleted">车记本 v1.2.1</div>
+        <div class="hintbox">↑ 这一行删除（`.version`）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ 详情页服役天数 -->
+  <div class="col">
+    <h2>③ 车辆详情显示服役天数 <span class="new-badge">新增</span></h2>
+    <p class="note">头部第二行变成「当前里程 · 已服役 N 天」；购车日没填的车不显示这一段，不留「已服役 0 天」。</p>
+    <div class="phone">
+      <div class="nav"><span class="back">‹</span>车辆详情</div>
+      <div class="scroll">
+        <div class="card">
+          <div class="hero">
+            <div class="car">🚙</div>
+            <div style="flex:1">
+              <div class="nm">我的 CRV</div>
+              <div class="mt">当前里程 <b>15,600</b> km · 已服役 <b>420</b> 天</div>
+            </div>
+          </div>
+          <div class="chips">
+            <span class="chip">保险 2027-03-01（剩 93 天）</span>
+            <span class="chip">年检 2027-01-15（剩 48 天）</span>
+          </div>
+        </div>
+
+        <div class="sec">保养进度</div>
+        <div class="list">
+          <div class="li">机油机滤<span class="r" style="color:var(--danger);font-weight:600">超期 100 km</span></div>
+          <div class="li">空气滤芯<span class="r" style="color:var(--warn);font-weight:600">剩 450 km</span></div>
+          <div class="li">刹车油<span class="r">剩 1,433 天</span></div>
+        </div>
+
+        <div class="sec">另一种形态（购车日未填）</div>
+        <div class="card">
+          <div class="hero">
+            <div class="car">🚗</div>
+            <div style="flex:1">
+              <div class="nm">Model Y</div>
+              <div class="mt">当前里程 <b>0</b> km</div>
+            </div>
+          </div>
+          <div class="hintbox" style="color:var(--t3);text-align:left;margin-top:6px">
+            ↑ 购车日没填 → 不显示服役天数，也不显示「0 天」
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ 记录页筛选 -->
+  <div class="col">
+    <h2>④ 记录页支持筛选（普通用户可用） <span class="new-badge">新增</span></h2>
+    <p class="note">Tab 右侧加漏斗入口；点开底部面板选类别 + 时间；应用后顶部出现筛选条，可一键清除。</p>
+    <div class="phone">
+      <div class="nav"><span class="back">‹</span>全部记录</div>
+      <div class="scroll" style="padding-bottom:0">
+        <div class="page-header" style="font-weight:600;font-size:14px;margin-bottom:10px">我的 CRV · 支出</div>
+
+        <div class="filter-bar">
+          <span>筛选：停车 · 11-01 ~ 11-29 · 12 条</span>
+          <span class="clr">清除</span>
+        </div>
+
+        <div class="tabs-line">
+          <div class="tabs" style="flex:1;margin-bottom:10px">
+            <div class="tab">加油</div>
+            <div class="tab">保养</div>
+            <div class="tab">维修</div>
+            <div class="tab on">支出</div>
+          </div>
+          <div class="funnel" style="margin-bottom:10px">筛选 ⚲</div>
+        </div>
+
+        <div class="card">
+          <div class="row"><div class="ic">🅿️</div><div class="mid"><div class="t">停车</div><div class="s">11-29 14:20</div></div><div class="amt">¥15.00</div></div>
+          <div class="row"><div class="ic">🅿️</div><div class="mid"><div class="t">停车</div><div class="s">11-27 09:05</div></div><div class="amt">¥20.00</div></div>
+          <div class="row"><div class="ic">🅿️</div><div class="mid"><div class="t">停车 · 商场地下</div><div class="s">11-25 18:40</div></div><div class="amt">¥8.00</div></div>
+        </div>
+      </div>
+
+      <!-- 底部筛选面板 -->
+      <div class="mask"></div>
+      <div class="sheet">
+        <h3>筛选记录 <span class="x">✕</span></h3>
+
+        <div class="fld">类别</div>
+        <div class="chips-wrap">
+          <span class="pick on">停车</span><span class="pick">高速</span>
+          <span class="pick">洗车</span><span class="pick">保险</span>
+          <span class="pick">保养</span><span class="pick">充电</span>
+        </div>
+
+        <div class="fld">时间</div>
+        <div class="chips-wrap">
+          <span class="pick">本月</span><span class="pick">上月</span>
+          <span class="pick">近 30 天</span><span class="pick on">自定义</span>
+        </div>
+        <div class="pickers" style="margin-top:8px">
+          <div class="picker"><span>起</span>2026-11-01</div>
+          <div class="picker"><span>止</span>2026-11-29</div>
+        </div>
+
+        <div class="sheet-actions">
+          <div class="btn ghost">重置</div>
+          <div class="btn main">应用（12 条）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

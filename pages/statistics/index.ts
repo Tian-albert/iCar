@@ -60,6 +60,11 @@ Page({
     month: 1,
     years: [] as number[],
     months: Array.from({ length: 12 }, (_, i) => i + 1) as number[],
+    /** 任意区间的起止日期（rangeType=custom 时生效） */
+    startDate: '',
+    endDate: '',
+    /** date picker 的 end 上限：不允许选未来 */
+    today: '',
     // 里程（整数）
     mileageLatest: 0,
     mileageIncreased: 0,
@@ -116,6 +121,8 @@ Page({
       // handoff 的 query 由开发者 encode，平台不会自动 decode，这里必须自己解
       carId: q.id ? decodeURIComponent(q.id) : '',
       rangeType,
+      // date picker 上限：不能选未来
+      today: formatDate(now.getTime()),
       year,
       month,
       fromAgent
@@ -151,9 +158,15 @@ Page({
   },
 
   buildRange(): StatsRange {
-    const { rangeType, year, month } = this.data;
+    const { rangeType, year, month, startDate, endDate } = this.data;
     if (rangeType === 'year') return { type: 'year', year };
     if (rangeType === 'month') return { type: 'month', year, month };
+    if (rangeType === 'custom' && startDate && endDate) {
+      // resolveRange 会把首尾各自扩到当天 0 点 / 23:59，这里只要传日期本身
+      const start = this.parseDate(startDate);
+      const end = this.parseDate(endDate);
+      return { type: 'custom', start: Math.min(start, end), end: Math.max(start, end) };
+    }
     return { type: 'all' };
   },
   load() {
@@ -228,8 +241,45 @@ Page({
     });
   },
   onRangeChange(e: WechatMiniprogram.TouchEvent) {
-    this.setData({ rangeType: e.currentTarget.dataset.type as string });
+    const rangeType = e.currentTarget.dataset.type as string;
+
+    // 切到「区间」时给一个合理默认（最近 30 天），否则用户看到两个空 picker 无从下手
+    if (rangeType === 'custom' && !this.data.startDate) {
+      const now = Date.now();
+      this.setData({
+        rangeType,
+        startDate: formatDate(now - 29 * 86400000),
+        endDate: formatDate(now),
+        today: formatDate(now)
+      });
+      this.load();
+      return;
+    }
+
+    this.setData({ rangeType });
     this.load();
+  },
+
+  onStartDateChange(e: WechatMiniprogram.PickerChange) {
+    const startDate = String(e.detail.value);
+    // 起点晚于终点就顺手对调，比弹错误提示省事
+    const endDate = startDate > this.data.endDate ? startDate : this.data.endDate;
+    this.setData({ startDate, endDate });
+    this.load();
+  },
+
+  onEndDateChange(e: WechatMiniprogram.PickerChange) {
+    const endDate = String(e.detail.value);
+    const startDate = endDate < this.data.startDate ? endDate : this.data.startDate;
+    this.setData({ startDate, endDate });
+    this.load();
+  },
+
+  /** YYYY-MM-DD → 当天 0 点；格式不对回落到今天 */
+  parseDate(text: string): number {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
+    if (!m) return Date.now();
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
   },
 
   /**

@@ -76,5 +76,5 @@
     </view>
   </view>
 
-  <view class="version">车记本 v1.2.1</view>
+  <!-- 版本号只在「关于」行显示一次，底部不再重复 -->
 </view>

@@ -14,13 +14,66 @@
     <text class="filter-clear" bindtap="onClearFilter">清除</text>
   </view>
 
-  <!-- Tab -->
-  <view class="seg-tabs">
-    <view class="seg {{activeTab === 'fuel' ? 'seg-active' : ''}}" data-tab="fuel" hover-class="hover-dim" bindtap="onTabChange">{{recordNoun}}</view>
-    <view class="seg {{activeTab === 'maintain' ? 'seg-active' : ''}}" data-tab="maintain" hover-class="hover-dim" bindtap="onTabChange">保养</view>
-    <view class="seg {{activeTab === 'repair' ? 'seg-active' : ''}}" data-tab="repair" hover-class="hover-dim" bindtap="onTabChange">维修</view>
-    <view class="seg {{activeTab === 'cost' ? 'seg-active' : ''}}" data-tab="cost" hover-class="hover-dim" bindtap="onTabChange">支出</view>
+  <!-- Tab + 筛选入口（普通用户也能筛类别与时间） -->
+  <view class="tabs-row">
+    <view class="seg-tabs">
+      <view class="seg {{activeTab === 'fuel' ? 'seg-active' : ''}}" data-tab="fuel" hover-class="hover-dim" bindtap="onTabChange">{{recordNoun}}</view>
+      <view class="seg {{activeTab === 'maintain' ? 'seg-active' : ''}}" data-tab="maintain" hover-class="hover-dim" bindtap="onTabChange">保养</view>
+      <view class="seg {{activeTab === 'repair' ? 'seg-active' : ''}}" data-tab="repair" hover-class="hover-dim" bindtap="onTabChange">维修</view>
+      <view class="seg {{activeTab === 'cost' ? 'seg-active' : ''}}" data-tab="cost" hover-class="hover-dim" bindtap="onTabChange">支出</view>
+    </view>
+    <view class="filter-entry" hover-class="hover-dim" bindtap="onOpenFilter">
+      筛选<text wx:if="{{hasFilter}}" class="filter-dot"></text>
+    </view>
   </view>
+
+  <!-- 筛选面板：类别（仅支出 Tab）+ 时间 -->
+  <block wx:if="{{filterOpen}}">
+    <view class="filter-mask" bindtap="onCloseFilter"></view>
+    <view class="filter-sheet">
+      <view class="sheet-head">
+        <text>筛选记录</text>
+        <text class="sheet-close" bindtap="onCloseFilter">✕</text>
+      </view>
+
+      <block wx:if="{{activeTab === 'cost'}}">
+        <view class="sheet-label">类别</view>
+        <view class="sheet-chips">
+          <view
+            wx:for="{{categoryOptions}}"
+            wx:key="*this"
+            hover-class="hover-dim"
+            class="pick {{pickCategory === item ? 'pick-on' : ''}}"
+            data-name="{{item}}"
+            bindtap="onPickCategory"
+          >{{item}}</view>
+        </view>
+      </block>
+
+      <view class="sheet-label">时间</view>
+      <view class="sheet-chips">
+        <view hover-class="hover-dim" class="pick {{pickTime === 'month' ? 'pick-on' : ''}}" data-time="month" bindtap="onPickTime">本月</view>
+        <view hover-class="hover-dim" class="pick {{pickTime === 'lastMonth' ? 'pick-on' : ''}}" data-time="lastMonth" bindtap="onPickTime">上月</view>
+        <view hover-class="hover-dim" class="pick {{pickTime === 'recent30' ? 'pick-on' : ''}}" data-time="recent30" bindtap="onPickTime">近 30 天</view>
+        <view hover-class="hover-dim" class="pick {{pickTime === 'custom' ? 'pick-on' : ''}}" data-time="custom" bindtap="onPickTime">自定义</view>
+      </view>
+
+      <view wx:if="{{pickTime === 'custom'}}" class="sheet-dates">
+        <picker mode="date" value="{{pickStart}}" bindchange="onPickStart">
+          <view class="sheet-date">{{pickStart || '起始日期'}} ▾</view>
+        </picker>
+        <text class="sheet-dash">~</text>
+        <picker mode="date" value="{{pickEnd}}" bindchange="onPickEnd">
+          <view class="sheet-date">{{pickEnd || '结束日期'}} ▾</view>
+        </picker>
+      </view>
+
+      <view class="sheet-actions">
+        <view class="sheet-btn ghost" hover-class="hover-dim" bindtap="onResetFilter">重置</view>
+        <view class="sheet-btn main" hover-class="hover-dim" bindtap="onApplyFilter">应用</view>
+      </view>
+    </view>
+  </block>
 
   <!-- 加油 -->
   <block wx:if="{{activeTab === 'fuel'}}">
