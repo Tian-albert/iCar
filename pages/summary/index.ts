@@ -101,6 +101,30 @@ Page({
     applyPageSkin(this);
     // 三层兜底：URL → handoff.query → handoff.payload（query 不保证送达）
     const { params: q, fromAgent } = resolveAgentParams(this, query);
+
+    /**
+     * 单车问题在这里转一次，去单车统计页。
+     *
+     * mcp 里一个接口只能声明一个 landing 页，queryStats 声明的是本页（全车视图），
+     * 于是「小鹏 P7 这一年花了多少」也落在全车总览——用户看到的数字是对的，
+     * 页面却是错的（报告里 8 条「查某车花费却显示多车总览」都是这个原因）。
+     * 这里当路由器：带 id 就立刻 redirect 到 pages/statistics。
+     */
+    const singleId = q.id ? decodeURIComponent(q.id) : '';
+    if (singleId) {
+      const rType = q.rangeType || q.range || (q.start && q.end ? 'custom' : 'all');
+      const parts = [
+        `id=${encodeURIComponent(singleId)}`,
+        `range=${encodeURIComponent(rType)}`,
+        q.year ? `year=${q.year}` : '',
+        q.month ? `month=${q.month}` : '',
+        q.start ? `start=${q.start}` : '',
+        q.end ? `end=${q.end}` : ''
+      ].filter(Boolean);
+      wx.redirectTo({ url: `/pages/statistics/index?${parts.join('&')}` });
+      return;
+    }
+
     const now = new Date();
     const type =
       q.rangeType === 'month'

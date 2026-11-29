@@ -43,7 +43,9 @@ Page({
     /** 接力指定的保养项（匹配到的那条会高亮） */
     focusKey: '',
     /** 接力定位提示：只看某车 / 没有这一项时的说明 */
-    focusHint: ''
+    focusHint: '',
+    /** 保险 / 年检到期（60 天内或已过期） */
+    expiring: [] as Array<{ carName: string; name: string; text: string; level: string }>
   },
 
   onLoad(options: Record<string, string>) {
@@ -143,6 +145,34 @@ Page({
       }
     }
 
+    /**
+     * 保险 / 年检到期也放这一页。
+     *
+     * 评测里「保险年检是否快到期」落到了这里，页面却只有保养项——因为这两项
+     * 不在保养项里，必须单独从车辆档案读。只显示 60 天内到期或已过期的。
+     */
+    const DAY = 86400000;
+    const expiring: Array<{ carName: string; name: string; text: string; level: string }> = [];
+    for (const car of cars) {
+      const items: Array<[string, number | undefined]> = [
+        ['保险', car.insuranceExpire],
+        ['年检', car.inspectExpire]
+      ];
+      for (const [name, ts] of items) {
+        if (!ts) continue;
+        const diff = Math.ceil((ts - today) / DAY);
+        if (diff > 60) continue;
+        const d = new Date(ts);
+        const ymd = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+        expiring.push({
+          carName: car.name,
+          name,
+          text: diff < 0 ? `${ymd}（已过期 ${-diff} 天）` : `${ymd}（剩 ${diff} 天）`,
+          level: diff < 0 ? 'bad' : 'warn'
+        });
+      }
+    }
+
     // 接力进入默认「全部」：与回答口径一致（回答里会提到正常项）
     const fromAgent = !!(focusCar || focusName);
     this.setData({
@@ -152,6 +182,7 @@ Page({
       loaded: true,
       focusKey,
       focusHint,
+      expiring,
       ...(fromAgent || anchor ? { filter: 'all' } : {})
     });
 

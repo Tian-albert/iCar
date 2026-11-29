@@ -3,6 +3,16 @@
   <!-- 接力定位说明：只看某车 / 这车没有你要的那一项 -->
   <view wx:if="{{focusHint}}" class="focus-hint">{{focusHint}}</view>
 
+  <!-- 保险 / 年检到期：不在保养项里，必须单独展示（问「保险到期」时页面才有内容） -->
+  <view wx:if="{{expiring.length > 0}}" class="card expire-card">
+    <view class="expire-title">保险 / 年检</view>
+    <view wx:for="{{expiring}}" wx:key="index" class="expire-row">
+      <text class="expire-car">{{item.carName}}</text>
+      <text class="expire-name">{{item.name}}</text>
+      <text class="expire-text level-{{item.level}}">{{item.text}}</text>
+    </view>
+  </view>
+
   <!-- 筛选：默认只看需要处理的 -->
   <view class="chips">
     <view

@@ -145,3 +145,24 @@ describe('第五轮修复：保养聚焦与记录页上下文', () => {
     expect(wxml).toContain('agent-tip');
   });
 });
+
+describe('第六轮：单车统计落点与保险到期展示', () => {
+  it('summary 页带 id 时重定向到单车统计页（接口只能声明一个 landing 页）', () => {
+    const ts = read('pages/summary/index.ts');
+    expect(ts).toContain('singleId');
+    expect(ts).toContain('wx.redirectTo');
+    expect(ts).toContain('/pages/statistics/index?');
+    // 必须带区间过去，否则单车页回到默认「全部」
+    expect(ts).toContain('range=');
+  });
+
+  it('保养页展示保险/年检到期（不在保养项里，得单独读车辆档案）', () => {
+    const ts = read('pages/maintain-all/index.ts');
+    expect(ts).toContain('insuranceExpire');
+    expect(ts).toContain('inspectExpire');
+    expect(ts).toContain('expiring');
+
+    const wxml = read('pages/maintain-all/index.wxml');
+    expect(wxml).toContain('expire-card');
+  });
+});

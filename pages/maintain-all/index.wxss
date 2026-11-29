@@ -197,3 +197,40 @@
   font-size: 24rpx;
   color: var(--color-primary);
 }
+
+/* 保险 / 年检到期卡 */
+.expire-card {
+  margin-bottom: 20rpx;
+}
+.expire-title {
+  margin-bottom: 8rpx;
+  font-size: 24rpx;
+  color: var(--color-text-3);
+}
+.expire-row {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+  font-size: 24rpx;
+}
+.expire-car {
+  width: 180rpx;
+  color: var(--color-text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.expire-name {
+  width: 80rpx;
+  color: var(--color-text-1);
+}
+.expire-text {
+  flex: 1;
+  text-align: right;
+}
+.expire-text.level-bad {
+  color: var(--color-danger);
+}
+.expire-text.level-warn {
+  color: var(--color-warning);
+}
