@@ -59,7 +59,8 @@ function paramsFromPayload(payload?: Record<string, unknown>): Record<string, st
     ['start', 'start'],
     ['end', 'end'],
     ['focus', 'focus'],
-    ['cat', 'cat']
+    ['cat', 'cat'],
+    ['focusCars', 'focusCars']
   ];
   for (const [src, dst] of pairs) {
     if (nonEmpty(payload[src])) out[dst] = String(payload[src]);

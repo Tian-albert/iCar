@@ -93,6 +93,8 @@ Page({
     focusEnergy: false,
     /** 指标卡三：油费合计 / 平均油耗 / 平均电耗 */
     fuelCostText: '',
+    /** 油费 / 电费合计的标题（纯电车显示「电费合计」） */
+    energyCostTitle: '油费合计',
     /** 同比 / 环比说明（空字符串表示不显示） */
     compareText: '',
     avgFuelText: '',
@@ -111,8 +113,11 @@ Page({
      * 于是「小鹏 P7 这一年花了多少」也落在全车总览——用户看到的数字是对的，
      * 页面却是错的（报告里 8 条「查某车花费却显示多车总览」都是这个原因）。
      * 这里当路由器：带 id 就立刻 redirect 到 pages/statistics。
+     *
+     * 车 id 有两个来源：URL 的 `id`，以及 handoff payload 的 `carId`
+     * （query 未必被平台拼到 URL 上，只认 payload 就能兜住）。
      */
-    const singleId = q.id ? decodeURIComponent(q.id) : '';
+    const singleId = (q.id || q.carId) ? decodeURIComponent(q.id || q.carId) : '';
     if (singleId) {
       const rType = q.rangeType || q.range || (q.start && q.end ? 'custom' : 'all');
       const parts = [
@@ -266,6 +271,8 @@ Page({
       energyPercentText: `${snap.expense.energyPercent}%`,
       compareText,
       fuelCostText: `¥${formatCompact(snap.energy.fuelCost)}`,
+      // 纯电车不该显示「油费合计」——它没有油。标题随能源类型走
+      energyCostTitle: cars.some(c => c.energyType === 'ev') ? '电费合计' : '油费合计',
       // 没有有效区间时显示「--」：0.00 L/100km 会被当成「不烧油」
       avgFuelText: snap.energy.avgFuelConsumption > 0 ? snap.energy.avgFuelConsumption.toFixed(2) : '--',
       avgEvText: snap.energy.avgEvConsumption > 0 ? snap.energy.avgEvConsumption.toFixed(2) : '--',

@@ -204,3 +204,38 @@ describe('原子接口的边界行为', () => {
     expect(queryStatsSrc).not.toMatch(/costs\.reduce|amount\s*\//);
   });
 });
+
+describe('评测集自检：复杂用例占比（2026-11-29 被驳回过一次）', () => {
+  it('复杂用例占比 ≥29%（平台按「一句里 ≥4 个可核验信息点」判定）', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const positive = json.cases.filter(
+      (c: any) => !(c.tags || []).includes('negative') && !(c.tags || []).includes('unregistered')
+    );
+
+    const RULES: RegExp[] = [
+      /今年|去年|这一年|上个月|这个月|本月|最近|前几天|前阵子|国庆|2026|周[一二三四五六日天]|昨天|今天|前天|天/,
+      /加油|油钱|油费|电费|充电|洗车|停车|高速|过路|保险|保养|空气滤芯|空调滤芯|机油机滤|机油|轮胎|刹车油|记录仪|罚款|支出|花费|多少钱|成本/,
+      /我的 CRV|小鹏 P7|唐 DM-i|同事的车|同事的卡罗拉|老婆|老王的|哪辆|几辆车|我的车|车库里/,
+      /几笔|几次|多少笔|多少项|几项|几个|一共|分别|各|对比|哪个月更多|哪个更急|谁先|差多少|停了/,
+      /备注|去机场|国贸|商场|地下|4S|92 号|单价|原价|实际付|占多少|几成|占几成/,
+      /顺便|然后|另外|以及|呢？/,
+      /公里|km|百公里|油耗|电耗|每公里|有效里程|剩余|充了多少度|跑了多少/
+    ];
+
+    const count = (t: string) => {
+      let n = RULES.filter(re => re.test(t)).length;
+      if ((t.match(/？|\?/g) || []).length >= 2) n += 1;
+      return n;
+    };
+    const complex = positive.filter((c: any) => count(c.intent) >= 4);
+    const ratio = complex.length / positive.length;
+    expect(ratio).toBeGreaterThanOrEqual(0.29);
+  });
+
+  it('车名提及率不因改写而上升（CRV 维持在 20% 以内）', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const positive = json.cases.filter((c: any) => !(c.tags || []).includes('negative'));
+    const crv = positive.filter((c: any) => c.intent.includes('CRV')).length;
+    expect(crv / positive.length).toBeLessThanOrEqual(0.2);
+  });
+});

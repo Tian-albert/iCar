@@ -1627,3 +1627,16 @@ describe('第七轮修复：车多不再刷屏 + 多车对比 + 保养项定位'
     expect(query).toContain('section=maintain');
   });
 });
+
+describe('单车统计的落点链路：queryStats → summary → statistics', () => {
+  it('单车分支的 handoff 带 id（URL）与 carId（payload），两条路都能还原', async () => {
+    const { queryStats } = loadApis();
+    const res = await queryStats({ carName: '我的 CRV', rangeType: 'year' });
+    expect(res.structuredContent.scope).toBe('car');
+
+    const { query, payload } = res.handoff({ result: res } as any);
+    expect(query).toContain('id=');
+    expect(payload.carId).toBeTruthy();
+    expect(res.structuredContent.pagePath).toContain('pages/statistics/index');
+  });
+});

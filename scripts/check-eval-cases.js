@@ -99,16 +99,41 @@ if (coverage < 0.85) {
   errors.push(`原子接口覆盖度 ${(coverage * 100).toFixed(0)}%（要求 ≥85%），未覆盖：${missing.join('、')}`);
 }
 
-// 5. 复杂用例 ≥30%：粗判为「同一句里含 2 个以上子句/条件」
-const complex = positive.filter(c => {
-  const t = c.intent;
-  const clauses = (t.match(/[，,。；;]/g) || []).length;
-  const multiAsk = /分别|各|顺便|另外|和.*比|比.*多|和.*少|然后/.test(t);
-  return clauses >= 1 || multiAsk;
-});
+// 5. 复杂用例 ≥29%：按**平台口径**判「一句里 ≥4 个覆盖需求指标（行动 + 修饰）」
+//
+// 平台口径（实测）：「唐 DM-i 加满 45 升，单价 7.85」= 4 个指标（车/加满/升数/单价）；
+// 「今天下午 3 点洗车 10 块，记一下」= 4 个（时间/分类/金额/动作）。
+// 之前这里只数逗号，过于宽松——2026-11-29 因占比 27.4% < 29% 被驳回。
+const METRIC_RULES = [
+  ['时间', /今年|去年|这一年|上个月|这个月|本月|最近|前几天|前阵子|国庆|2026|周[一二三四五六日天]|昨天|今天|前天|天/],
+  ['分类/金额', /加油|油钱|油费|电费|充电|洗车|停车|高速|过路|保险|保养|空气滤芯|空调滤芯|机油机滤|机油|轮胎|刹车油|记录仪|罚款|支出|花费|多少钱|成本/],
+  ['车辆', /我的 CRV|小鹏 P7|唐 DM-i|同事的车|同事的卡罗拉|老婆|老王的|哪辆|几辆车|我的车|车库里/],
+  ['数量/比较', /几笔|几次|多少笔|多少项|几项|几个|一共|分别|各|对比|哪个月更多|哪个更急|谁先|差多少|停了/],
+  ['修饰', /备注|去机场|国贸|商场|地下|4S|92 号|单价|原价|实际付|占多少|几成|占几成/],
+  ['第二问', /顺便|然后|另外|以及|呢？/],
+  ['里程/能耗', /公里|km|百公里|油耗|电耗|每公里|有效里程|剩余|充了多少度|跑了多少/]
+];
+
+function metricCount(intent) {
+  const t = intent;
+  let n = 0;
+  for (const [, re] of METRIC_RULES) {
+    if (re.test(t)) n += 1;
+  }
+  // 问号 ≥2 也算一个独立问点
+  if ((t.match(/？|\?/g) || []).length >= 2) n += 1;
+  return n;
+}
+
+const complex = positive.filter(c => metricCount(c.intent) >= 4);
 const complexRatio = complex.length / positive.length;
-if (complexRatio < 0.3) {
-  errors.push(`复杂用例占比 ${(complexRatio * 100).toFixed(0)}%，要求 ≥30%`);
+// 平台阈值 29%，留 1 条余量
+if (complexRatio < 0.29) {
+  const need = Math.ceil(0.29 * positive.length) - complex.length;
+  errors.push(
+    `复杂用例占比 ${(complexRatio * 100).toFixed(1)}%（${complex.length}/${positive.length}），` +
+      `要求 ≥29%，还差 ${need} 条（把简单用例改写成「一句里 ≥4 个可核验信息点」，不要新增 intent）`
+  );
 }
 
 // 6. 时间标签：≥4 条，且要覆盖平台判定的 8 类时间语义

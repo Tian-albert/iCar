@@ -361,3 +361,16 @@ describe('第七轮 UI：分类专项页 + 保养页多车对比', () => {
     expect(ts).toContain('pages/entry/index?carId=');
   });
 });
+
+describe('落点链路守卫', () => {
+  it('summary 页同时认 id 与 carId（query 没送达时靠 payload 兜底）', () => {
+    const src = read('pages/summary/index.ts');
+    expect(src).toMatch(/q\.id\s*\|\|\s*q\.carId/);
+    expect(src).toContain('/pages/statistics/index?');
+  });
+
+  it('payload 映射表包含 focusCars（多车对比参数不能被丢掉）', () => {
+    const src = read('utils/agent-handoff.ts');
+    expect(src).toContain("['focusCars', 'focusCars']");
+  });
+});

@@ -69,7 +69,7 @@
     <view id="energyCard" class="metric-card">
       <view class="metric-col">
         <view class="metric-value">{{fuelCostText}}</view>
-        <view class="metric-label">油费合计</view>
+        <view class="metric-label">{{energyCostTitle}}</view>
       </view>
       <view class="metric-col">
         <view class="metric-value">{{avgFuelText}}</view>
