@@ -225,11 +225,33 @@ describe('界面四项改造（2026-11-29）', () => {
     expect(ts).toContain('onApplyFilter');
     expect(ts).toContain('resolvePickRange');
     // 类别只对支出 Tab 生效
-    expect(ts).toContain("activeTab === 'cost' ? this.data.pickCategory");
+    expect(ts).toContain("activeTab === 'cost' ? this.data.pickCategories");
 
     const wxml = read('pages/records/index.wxml');
     expect(wxml).toContain('filter-entry');
     expect(wxml).toContain('filter-sheet');
     expect(wxml).toContain('pick-on');
+  });
+});
+
+describe('统计页日期换行 + 支出类别多选', () => {
+  it('区间日期独占一行，不再挤在 tab 右侧', () => {
+    const wxml = read('pages/statistics/index.wxml');
+    expect(wxml).toContain('range-dates');
+    // date picker 必须落在 range-bar 之外（range-pickers 里只剩年月）
+    const pickersBlock = wxml.split('class="range-pickers"')[1].split('</view>')[0];
+    expect(pickersBlock).not.toContain('mode="date"');
+  });
+
+  it('类别多选：数据是数组、过滤按「命中任一」、chips 读 item.on', () => {
+    const ts = read('pages/records/index.ts');
+    expect(ts).toContain('pickCategories: [] as string[]');
+    expect(ts).toContain('picked.some(k => name.includes(k))');
+    // 选中超过 2 个时筛选条不铺满
+    expect(ts).toContain('等 ${categories.length} 类');
+
+    const wxml = read('pages/records/index.wxml');
+    expect(wxml).toContain("{{item.on ? 'pick-on' : ''}}");
+    expect(wxml).toContain('可多选');
   });
 });

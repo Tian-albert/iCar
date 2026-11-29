@@ -37,16 +37,16 @@
       </view>
 
       <block wx:if="{{activeTab === 'cost'}}">
-        <view class="sheet-label">类别</view>
+        <view class="sheet-label">类别<text class="sheet-tip">可多选</text></view>
         <view class="sheet-chips">
           <view
             wx:for="{{categoryOptions}}"
-            wx:key="*this"
+            wx:key="name"
             hover-class="hover-dim"
-            class="pick {{pickCategory === item ? 'pick-on' : ''}}"
-            data-name="{{item}}"
+            class="pick {{item.on ? 'pick-on' : ''}}"
+            data-name="{{item.name}}"
             bindtap="onPickCategory"
-          >{{item}}</view>
+          >{{item.name}}</view>
         </view>
       </block>
 

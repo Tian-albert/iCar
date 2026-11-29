@@ -322,3 +322,10 @@
   color: var(--color-on-dark);
   font-weight: 600;
 }
+
+/* 面板小标题旁的提示（「可多选」） */
+.sheet-tip {
+  margin-left: 10rpx;
+  font-size: 20rpx;
+  color: var(--color-text-3);
+}

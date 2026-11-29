@@ -48,14 +48,14 @@ Page({
     carMissing: false,
     /** 普通用户筛选面板 */
     filterOpen: false,
-    /** 面板里选中的类别（仅支出 Tab 生效） */
-    pickCategory: '',
+    /** 面板里选中的类别（多选，仅支出 Tab 生效） */
+    pickCategories: [] as string[],
     /** 面板里选中的时间档：month / lastMonth / recent30 / custom */
     pickTime: '' as string,
     pickStart: '',
     pickEnd: '',
-    /** 可选类别（支出分类） */
-    categoryOptions: [] as string[],
+    /** 可选类别：带选中态，模板直接读 item.on */
+    categoryOptions: [] as Array<{ name: string; on: boolean }>,
     /** 当前是否有生效的筛选（用于入口红点） */
     hasFilter: false
   },
@@ -102,7 +102,7 @@ Page({
     const category = q.category ? decodeURIComponent(q.category) : '';
     const start = q.start ? new Date(q.start).getTime() : 0;
     const end = q.end ? new Date(q.end).getTime() : 0;
-    (this as any)._filter = { start, end, category };
+    (this as any)._filter = { start, end, categories: category ? [category] : [] };
     // 拆成两段存：类别只对「支出」Tab 生效，切到加油时筛选条不该还写着类别。
     // 不含车名——车名已经在页头显示，重复一次会把筛选条挤满
     (this as any)._filterCat = category;
@@ -151,7 +151,7 @@ Page({
     this.setData({
       filterText: '',
       hasFilter: false,
-      pickCategory: '',
+      pickCategories: [],
       pickTime: '',
       pickStart: '',
       pickEnd: ''
@@ -234,8 +234,8 @@ Page({
     const storage = getStorage();
     const carId = this.data.carId;
 
-    // 接力带来的筛选：区间 + 分类（没有就是空对象，等价于不过滤）
-    const f: { start?: number; end?: number; category?: string } = (this as any)._filter || {};
+    // 接力/用户筛选：区间 + 类别（多选），空对象等价于不过滤
+    const f: { start?: number; end?: number; categories?: string[] } = (this as any)._filter || {};
     const inRange = (ts: number) => (!f.start || ts >= f.start) && (!f.end || ts >= 0 && ts <= f.end);
 
     // 加油
@@ -281,7 +281,13 @@ Page({
       .filter(c => !c.fuelRecordSourceId && !c.maintainHandleSourceId && !c.repairSourceId)
       .filter(c => inRange(c.costDate))
       // 分类筛选：接力传的是分类名（「停车」），按名字包含匹配
-      .filter(c => !f.category || (catMap.get(c.categorySourceId)?.name || '').includes(f.category))
+      // 多选类别：命中任一即保留（未选则不过滤）
+      .filter(c => {
+        const picked = (f as { categories?: string[] }).categories || [];
+        if (!picked.length) return true;
+        const name = catMap.get(c.categorySourceId)?.name || '';
+        return picked.some(k => name.includes(k));
+      })
       .map(c => ({
         sourceId: c.sourceId,
         emoji: displayIcon(catMap.get(c.categorySourceId)?.icon ?? 'ticket'),
@@ -318,15 +324,15 @@ Page({
   /** 打开面板：按当前生效的筛选回填，避免「打开是空的、应用却清掉了原来的条件」 */
   onOpenFilter() {
     const storage = getStorage();
-    const f: { start?: number; end?: number; category?: string } = (this as any)._filter || {};
+    const f: { start?: number; end?: number; categories?: string[] } = (this as any)._filter || {};
     const options = listCategories(storage)
       .filter(c => !c.presetType && c.visible !== false && !c.deleted)
       .map(c => c.name);
 
     this.setData({
       filterOpen: true,
-      categoryOptions: options,
-      pickCategory: f.category || '',
+      categoryOptions: options.map(name => ({ name, on: (f.categories || []).includes(name) })),
+      pickCategories: f.categories || [],
       pickTime: f.start && f.end ? 'custom' : '',
       pickStart: f.start ? formatDate(f.start) : '',
       pickEnd: f.end ? formatDate(f.end) : ''
@@ -337,10 +343,15 @@ Page({
     this.setData({ filterOpen: false });
   },
 
-  /** 类别单选：再点一次取消 */
+  /** 类别多选：点一次选中，再点取消 */
   onPickCategory(e: WechatMiniprogram.TouchEvent) {
     const name = String(e.currentTarget.dataset.name || '');
-    this.setData({ pickCategory: this.data.pickCategory === name ? '' : name });
+    const picked = this.data.pickCategories;
+    const next = picked.includes(name) ? picked.filter(n => n !== name) : [...picked, name];
+    this.setData({
+      pickCategories: next,
+      categoryOptions: this.data.categoryOptions.map(o => ({ ...o, on: next.includes(o.name) }))
+    });
   },
 
   onPickTime(e: WechatMiniprogram.TouchEvent) {
@@ -399,10 +410,14 @@ Page({
 
   onApplyFilter() {
     // 类别只在「支出」Tab 有意义：加油/保养/维修本身就是类别
-    const category = this.data.activeTab === 'cost' ? this.data.pickCategory : '';
+    const categories = this.data.activeTab === 'cost' ? this.data.pickCategories : [];
     const range = this.resolvePickRange();
-    (this as any)._filter = { start: range.start, end: range.end, category };
-    (this as any)._filterCat = category;
+    (this as any)._filter = { start: range.start, end: range.end, categories };
+    // 选中太多时不铺满筛选条：只列前两个 + 总数
+    (this as any)._filterCat =
+      categories.length > 2
+        ? `${categories.slice(0, 2).join('、')} 等 ${categories.length} 类`
+        : categories.join('、');
     (this as any)._filterRangeText =
       range.start && range.end
         ? `${formatDate(range.start).slice(5)} ~ ${formatDate(range.end).slice(5)}`

@@ -15,15 +15,22 @@
       <picker wx:if="{{rangeType === 'month'}}" range="{{months}}" value="{{month - 1}}" bindchange="onMonthChange">
         <view class="picker-value">{{month}}月 ▾</view>
       </picker>
-      <!-- 任意区间：起止日期各自一个日期选择器 -->
-      <picker wx:if="{{rangeType === 'custom'}}" mode="date" value="{{startDate}}" end="{{today}}" bindchange="onStartDateChange">
-        <view class="picker-value">{{startDate}} ▾</view>
-      </picker>
-      <text wx:if="{{rangeType === 'custom'}}" class="range-dash">~</text>
-      <picker wx:if="{{rangeType === 'custom'}}" mode="date" value="{{endDate}}" end="{{today}}" bindchange="onEndDateChange">
-        <view class="picker-value">{{endDate}} ▾</view>
-      </picker>
     </view>
+  </view>
+
+  <!--
+    区间日期单独占一行。
+    两个「2026-11-01」挤在右上角会换行，把 tab 顶得高低不齐；
+    放到下一行后左右各占一半，还能带上「起 / 止」前缀。
+  -->
+  <view wx:if="{{rangeType === 'custom'}}" class="range-dates">
+    <picker mode="date" value="{{startDate}}" end="{{today}}" bindchange="onStartDateChange">
+      <view class="date-pill"><text class="date-label">起</text>{{startDate}}</view>
+    </picker>
+    <text class="range-dash">~</text>
+    <picker mode="date" value="{{endDate}}" end="{{today}}" bindchange="onEndDateChange">
+      <view class="date-pill"><text class="date-label">止</text>{{endDate}}</view>
+    </picker>
   </view>
 
   <!-- 里程数据 -->

@@ -214,3 +214,29 @@
   font-size: 24rpx;
   color: var(--color-text-3);
 }
+
+/* 区间日期：独占一行，左右各一半，避免和 tab 挤在一行 */
+.range-dates {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin: -8rpx 0 24rpx;
+}
+.range-dates picker {
+  flex: 1;
+}
+.date-pill {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: var(--color-card);
+  font-size: 26rpx;
+  color: var(--color-text-1);
+  box-shadow: 0 2rpx 8rpx rgba(20, 30, 60, 0.05);
+}
+.date-label {
+  margin-right: 12rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
