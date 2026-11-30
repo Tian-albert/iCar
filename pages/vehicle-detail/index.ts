@@ -85,6 +85,14 @@ Page({
     records: [] as RecordView[],
     recordsTotal: 0,
     recentCosts: [] as CostView[],
+    /** 今年分类支出：各类金额 + 笔数 + 占比，点箭头进该分类明细（只看这辆车） */
+    costCats: [] as Array<{
+      name: string;
+      emoji: string;
+      amountText: string;
+      count: number;
+      percentText: string;
+    }>,
     maintainProgress: [] as MaintainProgressView[],
     fabOpen: false,
     /** 概览页跳转时指定要滚动到的区块，消费后立即清空 */
@@ -199,6 +207,40 @@ Page({
       };
     });
 
+    /**
+     * 分类支出：这辆车今年各类花了多少。
+     *
+     * 放在「近期支出」之前——用户更常问「这车今年油费多少」，
+     * 而不是「最近记了哪几笔」。点右侧箭头进该分类明细（只看这辆车）。
+     */
+    const costCats = (() => {
+      const yearStart = new Date(nowYear, 0, 1).getTime();
+      const byCat = new Map<string, { amount: number; count: number }>();
+      for (const c of costsAll) {
+        if (c.deleted || c.costDate < yearStart) continue;
+        const e = byCat.get(c.categorySourceId) || { amount: 0, count: 0 };
+        e.amount += c.amount;
+        e.count += 1;
+        byCat.set(c.categorySourceId, e);
+      }
+      const total = [...byCat.values()].reduce((s, v) => s + v.amount, 0);
+      return [...byCat.entries()]
+        .map(([id, v]) => {
+          const cat = catMap.get(id);
+          return {
+            name: cat?.name ?? '其他',
+            emoji: displayIcon(cat?.icon ?? 'ticket'),
+            amountText: `¥${v.amount.toFixed(2)}`,
+            count: v.count,
+            percentText: total > 0 ? `${((v.amount * 100) / total).toFixed(1)}%` : '0.0%',
+            _amount: v.amount
+          };
+        })
+        .sort((a, b) => b._amount - a._amount)
+        .slice(0, 6)
+        .map(({ _amount, ...rest }) => rest);
+    })();
+
     const allRecords = buildRecords(refuels, segs);
 
     this.setData({
@@ -263,6 +305,19 @@ Page({
   onOpenStatisticsYear() {
     wx.navigateTo({ url: `/pages/statistics/index?id=${this.data.carId}&range=year` });
   },
+  /** 点分类支出的箭头 → 进该分类明细页（带 id，只看这辆车；区间为今年） */
+  onTapCostCat(e: WechatMiniprogram.TouchEvent) {
+    const name = String(e.currentTarget.dataset.name || '');
+    if (!name) return;
+    const parts = [
+      `cat=${encodeURIComponent(name)}`,
+      `id=${encodeURIComponent(this.data.carId)}`,
+      'rangeType=year',
+      `year=${new Date().getFullYear()}`
+    ].filter(Boolean);
+    wx.navigateTo({ url: `/pages/category/index?${parts.join('&')}` });
+  },
+
   onEditCar() {
     wx.navigateTo({ url: `/pages/vehicle-form/index?id=${this.data.carId}` });
   },

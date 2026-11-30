@@ -71,6 +71,27 @@
   </view>
 
   <!-- 近期支出（id 供概览页定位跳转） -->
+  <!-- 今年分类支出：点右侧箭头进该分类明细（只看这辆车） -->
+  <block wx:if="{{costCats.length > 0}}">
+    <view class="section-title">分类支出</view>
+    <view class="card">
+      <view
+        wx:for="{{costCats}}"
+        wx:key="name"
+        class="catc-row"
+        hover-class="hover-dim"
+        data-name="{{item.name}}"
+        catchtap="onTapCostCat"
+      >
+        <text class="catc-emoji">{{item.emoji}}</text>
+        <text class="catc-name">{{item.name}}</text>
+        <text class="catc-pct">{{item.percentText}}</text>
+        <text class="catc-amt">{{item.amountText}}</text>
+        <text class="catc-chev">›</text>
+      </view>
+    </view>
+  </block>
+
   <view class="section-title" id="sec-costs">近期支出</view>
   <view class="card cost-card" wx:if="{{recentCosts.length > 0}}">
     <view wx:for="{{recentCosts}}" wx:key="sourceId" class="cost-row">

@@ -110,6 +110,12 @@
 
     <!-- 分类支出：环图 + 比例条联动（与统计页同一组件） -->
     <view wx:if="{{donutSegments.length}}" class="sec-title">分类支出</view>
+    <!-- 首次提示：箭头常显容易被当装饰，提示一次即可（用户关掉后不再显示） -->
+    <view wx:if="{{donutSegments.length && showCatTip}}" class="cat-tip" bindtap="onDismissCatTip">
+      点分类右侧的 <text class="cat-tip-arrow">›</text> 可以看该类明细
+      <text class="cat-tip-close">知道了</text>
+    </view>
+
     <!-- id 供接力定位：「今年加油花了多少」进页面直接滚到这里 -->
     <view wx:if="{{donutSegments.length}}" id="catCard" class="card">
       <view class="donut-wrap">
@@ -134,7 +140,18 @@
           <view class="cat-track">
             <view class="cat-fill" style="width:{{item.width}};background:{{item.color}}"></view>
           </view>
+          <text class="cat-pct">{{item.percentText}}</text>
           <text class="cat-amount">{{item.amountText}}</text>
+          <!--
+            箭头单独可点：catchtap 阻断冒泡，不会触发整行的「高亮 + 环图联动」。
+            热区 44rpx 撑开（视觉仍是小箭头），手指点得准。
+          -->
+          <view
+            class="cat-arrow"
+            hover-class="cat-arrow-dim"
+            data-name="{{item.name}}"
+            catchtap="onTapCatDetail"
+          >›</view>
         </view>
       </view>
     </view>

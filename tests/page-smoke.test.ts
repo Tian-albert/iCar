@@ -81,6 +81,12 @@ const PAGE_CASES: PageCase[] = [
     options: () => ({ cat: '停车', rangeType: 'year', year: 2026 })
   },
   {
+    // 分类全部明细：从分类页点「全部 N 笔」进来，每屏 10 条
+    name: 'category-all（分类全部明细）',
+    path: 'pages/category-all/index',
+    options: () => ({ cat: '停车', rangeType: 'year', year: 2026 })
+  },
+  {
     name: 'vehicle-form（编辑）',
     path: 'pages/vehicle-form/index',
     options: d => ({ id: d.carId })

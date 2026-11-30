@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>分类明细页 v2 原型</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #eef1f6;
+    padding: 32px 20px 60px;
+    color: #1a2233;
+  }
+  h1 { font-size: 20px; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #6b7486; margin-bottom: 28px; }
+
+  .row {
+    display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start;
+    margin-bottom: 44px;
+  }
+  .phone-wrap { flex: 0 0 auto; }
+  .phone-label {
+    font-size: 13px; font-weight: 600; color: #3b6ff6;
+    margin-bottom: 10px; padding-left: 4px;
+  }
+  .phone-label span { font-weight: 400; color: #6b7486; }
+  .phone {
+    width: 340px; background: #f5f7fa; border-radius: 26px;
+    padding: 0 0 18px; overflow: hidden;
+    box-shadow: 0 8px 28px rgba(20,30,60,.12);
+  }
+  .navbar {
+    height: 44px; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 600; background: #f5f7fa;
+  }
+  .body { padding: 8px 14px 0; }
+
+  /* ---------- 卡片 ---------- */
+  .card {
+    background: #fff; border-radius: 16px; padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  /* ---------- 头部：分类 + 区间 ---------- */
+  .hero {
+    background: linear-gradient(135deg, #3b6ff6 0%, #5b8cff 100%);
+    border-radius: 18px; padding: 18px; color: #fff; margin-bottom: 12px;
+  }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; }
+  .hero-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(255,255,255,.22);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+  }
+  .hero-range {
+    font-size: 11px; padding: 4px 10px; border-radius: 20px;
+    background: rgba(255,255,255,.2);
+  }
+  .hero-name { font-size: 19px; font-weight: 700; margin: 12px 0 2px; }
+  .hero-amount { font-size: 30px; font-weight: 700; letter-spacing: -0.5px; }
+  .hero-meta { font-size: 12px; opacity: .85; margin-top: 6px; }
+
+  /* ---------- 指标小卡 ---------- */
+  .mini-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .mini {
+    flex: 1; background: #fff; border-radius: 14px; padding: 12px 10px;
+    text-align: center;
+  }
+  .mini-v { font-size: 17px; font-weight: 700; }
+  .mini-l { font-size: 11px; color: #8b93a5; margin-top: 3px; }
+
+  /* ---------- 占比条 ---------- */
+  .share-card { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+  .share-title { font-size: 12px; color: #8b93a5; margin-bottom: 10px; }
+  .share-track {
+    height: 10px; border-radius: 6px; background: #eef1f6; overflow: hidden;
+    display: flex;
+  }
+  .share-fill { height: 100%; background: #3b6ff6; }
+  .share-rest { height: 100%; background: #dfe4ee; }
+  .share-legend {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: #6b7486; margin-top: 8px;
+  }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .dot-a { background: #3b6ff6; }
+  .dot-b { background: #dfe4ee; }
+
+  /* ---------- 区块标题 ---------- */
+  .sec {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 18px 4px 10px;
+  }
+  .sec-t { font-size: 14px; font-weight: 600; color: #3d4657; }
+  .sec-more { font-size: 12px; color: #3b6ff6; }
+
+  /* ---------- 按车拆分 ---------- */
+  .car-item { display: flex; align-items: center; padding: 10px 0; }
+  .car-item + .car-item { border-top: 1px solid #f0f2f7; }
+  .car-badge {
+    width: 30px; height: 30px; border-radius: 9px; background: #eef3ff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; margin-right: 10px; flex-shrink: 0;
+  }
+  .car-info { flex: 1; min-width: 0; }
+  .car-name { font-size: 14px; }
+  .car-tag {
+    font-size: 10px; color: #8b93a5; background: #f2f4f8;
+    padding: 1px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px;
+  }
+  .car-bar-track {
+    height: 4px; border-radius: 3px; background: #eef1f6;
+    margin-top: 6px; overflow: hidden;
+  }
+  .car-bar-fill { height: 100%; background: #3b6ff6; border-radius: 3px; }
+  .car-amt { font-size: 14px; font-weight: 600; margin-left: 12px; flex-shrink: 0; }
+  .car-cnt { font-size: 11px; color: #8b93a5; margin-left: 12px; flex-shrink: 0; width: 34px; text-align: right; }
+
+  /* ---------- 明细 ---------- */
+  .tx { display: flex; align-items: center; padding: 11px 0; }
+  .tx + .tx { border-top: 1px solid #f0f2f7; }
+  .tx-date {
+    width: 42px; flex-shrink: 0; font-size: 11px; color: #8b93a5;
+    line-height: 1.35;
+  }
+  .tx-date b { display: block; font-size: 15px; color: #3d4657; font-weight: 600; }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-title { font-size: 14px; }
+  .tx-car { font-size: 11px; color: #8b93a5; margin-top: 2px; }
+  .tx-amt { font-size: 14px; font-weight: 600; flex-shrink: 0; }
+
+  /* ---------- 空态 ---------- */
+  .empty { text-align: center; padding: 50px 20px; }
+  .empty-icon { font-size: 38px; opacity: .3; }
+  .empty-t { font-size: 14px; color: #6b7486; margin-top: 12px; }
+  .empty-d { font-size: 12px; color: #a0a7b8; margin-top: 6px; }
+
+  /* ---------- 入口示意 ---------- */
+  .entry-demo {
+    background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px;
+  }
+  .entry-label { font-size: 11px; color: #8b93a5; margin-bottom: 8px; }
+  .cat-row {
+    display: flex; align-items: center; padding: 11px 0;
+  }
+  .cat-row + .cat-row { border-top: 1px solid #f0f2f7; }
+  .cat-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; flex-shrink: 0; }
+  .cat-n { flex: 1; font-size: 14px; }
+  .cat-p { font-size: 12px; color: #8b93a5; margin-right: 8px; }
+  .cat-a { font-size: 14px; font-weight: 600; width: 74px; text-align: right; }
+  .chev { font-size: 14px; color: #c4cad8; margin-left: 6px; }
+
+  .note {
+    max-width: 720px; background: #fff; border-radius: 14px; padding: 18px 22px;
+    font-size: 13px; line-height: 1.8; color: #3d4657;
+  }
+  .note h3 { font-size: 14px; margin: 0 0 10px; }
+  .note h3 + h3 { margin-top: 18px; }
+  .note ol, .note ul { padding-left: 20px; }
+  .note li { margin: 5px 0; }
+  .note code {
+    background: #f2f4f8; padding: 1px 5px; border-radius: 4px;
+    font-size: 12px; color: #3b6ff6;
+  }
+  .tag-new {
+    display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px;
+    background: #e7f7ee; color: #0f9d58; margin-left: 6px; vertical-align: 2px;
+  }
+</style>
+</head>
+<body>
+
+<h1>分类明细页 v2</h1>
+<p class="sub">左侧：重设计后的分类明细 · 右侧：新增的普通用户入口（总览页分类行可点）</p>
+
+<div class="row">
+
+  <!-- ========== 屏 1：分类明细（有数据） ========== -->
+  <div class="phone-wrap">
+    <div class="phone-label">① 分类明细 <span>（有数据）</span></div>
+    <div class="phone">
+      <div class="navbar">加油</div>
+      <div class="body">
+
+        <!-- Hero：金额是主角 -->
+        <div class="hero">
+          <div class="hero-top">
+            <div class="hero-icon">⛽</div>
+            <div class="hero-range">2026 年度 ▾</div>
+          </div>
+          <div class="hero-name">加油</div>
+          <div class="hero-amount">¥4,180.00</div>
+          <div class="hero-meta">12 笔 · 平均每笔 ¥348.33</div>
+        </div>
+
+        <!-- 三个小指标 -->
+        <div class="mini-row">
+          <div class="mini">
+            <div class="mini-v">34.8%</div>
+            <div class="mini-l">占全部支出</div>
+          </div>
+          <div class="mini">
+            <div class="mini-v">¥0.68</div>
+            <div class="mini-l">每公里油费</div>
+          </div>
+          <div class="mini">
+            <div class="mini-v">2</div>
+            <div class="mini-l">涉及车辆</div>
+          </div>
+        </div>
+
+        <!-- 占比条：一眼看出这类花得多不多 -->
+        <div class="share-card">
+          <div class="share-title">在全部支出中的占比</div>
+          <div class="share-track">
+            <div class="share-fill" style="width:34.8%"></div>
+            <div class="share-rest" style="width:65.2%"></div>
+          </div>
+          <div class="share-legend">
+            <span><i class="dot dot-a"></i>加油 ¥4,180.00</span>
+            <span><i class="dot dot-b"></i>其它 ¥7,820.00</span>
+          </div>
+        </div>
+
+        <!-- 按车拆分 -->
+        <div class="sec">
+          <span class="sec-t">按车拆分</span>
+        </div>
+        <div class="card">
+          <div class="car-item">
+            <div class="car-badge">🚙</div>
+            <div class="car-info">
+              <div class="car-name">我的 CRV<span class="car-tag">燃油</span></div>
+              <div class="car-bar-track"><div class="car-bar-fill" style="width:75%"></div></div>
+            </div>
+            <div class="car-cnt">10 笔</div>
+            <div class="car-amt">¥3,120</div>
+          </div>
+          <div class="car-item">
+            <div class="car-badge">🚗</div>
+            <div class="car-info">
+              <div class="car-name">唐 DM-i<span class="car-tag">混动</span></div>
+              <div class="car-bar-track"><div class="car-bar-fill" style="width:25%"></div></div>
+            </div>
+            <div class="car-cnt">4 笔</div>
+            <div class="car-amt">¥1,060</div>
+          </div>
+        </div>
+
+        <!-- 明细 -->
+        <div class="sec">
+          <span class="sec-t">最近明细</span>
+          <span class="sec-more">全部 12 笔 ›</span>
+        </div>
+        <div class="card">
+          <div class="tx">
+            <div class="tx-date"><b>11-29</b>14:20</div>
+            <div class="tx-info">
+              <div class="tx-title">加满 42 升</div>
+              <div class="tx-car">我的 CRV · 中石化 92 号</div>
+            </div>
+            <div class="tx-amt">¥336.00</div>
+          </div>
+          <div class="tx">
+            <div class="tx-date"><b>11-18</b>09:05</div>
+            <div class="tx-info">
+              <div class="tx-title">加满 40 升</div>
+              <div class="tx-car">我的 CRV</div>
+            </div>
+            <div class="tx-amt">¥316.00</div>
+          </div>
+          <div class="tx">
+            <div class="tx-date"><b>11-12</b>18:40</div>
+            <div class="tx-info">
+              <div class="tx-title">加满 45 升</div>
+              <div class="tx-car">唐 DM-i · 单价 7.85</div>
+            </div>
+            <div class="tx-amt">¥353.25</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 屏 2：空态 ========== -->
+  <div class="phone-wrap">
+    <div class="phone-label">② 空态 <span>（该区间没有这类支出）</span></div>
+    <div class="phone">
+      <div class="navbar">洗车</div>
+      <div class="body">
+        <div class="hero" style="background:linear-gradient(135deg,#8b93a5,#a7aebd)">
+          <div class="hero-top">
+            <div class="hero-icon">🚿</div>
+            <div class="hero-range">本月 ▾</div>
+          </div>
+          <div class="hero-name">洗车</div>
+          <div class="hero-amount">¥0.00</div>
+          <div class="hero-meta">本月还没有洗车支出</div>
+        </div>
+
+        <div class="card">
+          <div class="empty">
+            <div class="empty-icon">🚿</div>
+            <div class="empty-t">本月没有「洗车」的支出</div>
+            <div class="empty-d">换个时间区间看看，或者记一笔</div>
+          </div>
+        </div>
+
+        <div class="sec"><span class="sec-t">其它分类</span></div>
+        <div class="card">
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#3b6ff6"></span>
+            <span class="cat-n">加油</span>
+            <span class="cat-p">34.8%</span>
+            <span class="cat-a">¥4,180</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#f2a33c"></span>
+            <span class="cat-n">停车</span>
+            <span class="cat-p">8.2%</span>
+            <span class="cat-a">¥980</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 屏 3：普通用户入口 ========== -->
+  <div class="phone-wrap">
+    <div class="phone-label">③ 数据总览 <span>（分类行改成可点，新增入口）</span><span class="tag-new">新增</span></div>
+    <div class="phone">
+      <div class="navbar">数据总览</div>
+      <div class="body">
+
+        <div class="entry-demo">
+          <div class="entry-label">点任意分类 → 进入该分类明细页</div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#3b6ff6"></span>
+            <span class="cat-n">加油</span>
+            <span class="cat-p">34.8%</span>
+            <span class="cat-a">¥4,180</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="cat-row" style="background:#f5f8ff;border-radius:10px;margin:0 -8px;padding:11px 8px;">
+            <span class="cat-dot" style="background:#f2a33c"></span>
+            <span class="cat-n">停车</span>
+            <span class="cat-p">8.2%</span>
+            <span class="cat-a">¥980</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#5bbf8a"></span>
+            <span class="cat-n">保险</span>
+            <span class="cat-p">40.1%</span>
+            <span class="cat-a">¥4,800</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#b48cf2"></span>
+            <span class="cat-n">洗车</span>
+            <span class="cat-p">3.6%</span>
+            <span class="cat-a">¥430</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+        <div class="entry-demo">
+          <div class="entry-label">车辆详情 → 该车分类支出</div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#3b6ff6"></span>
+            <span class="cat-n">我的 CRV · 加油</span>
+            <span class="cat-p">10 笔</span>
+            <span class="cat-a">¥3,120</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-dot" style="background:#f2a33c"></span>
+            <span class="cat-n">我的 CRV · 停车</span>
+            <span class="cat-p">6 笔</span>
+            <span class="cat-a">¥620</span>
+            <span class="chev">›</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="note">
+  <h3>改了什么</h3>
+  <ol>
+    <li><b>金额升为主角</b>：顶部蓝色渐变 Hero 卡片，分类名 + 大号金额 + 笔数均值，一眼看到重点；区间选择器挪到 Hero 右上角（可点切换）。</li>
+    <li><b>占比做成进度条</b>：不再只是「34.8%」一个数字，用双色条显示「这一类 vs 其它」，多与少一眼可比。</li>
+    <li><b>按车拆分加比例条</b>：每辆车名字下方一条细进度条，直观看出哪辆车花得多；右侧补笔数。</li>
+    <li><b>明细按日期分组</b>：左侧「11-29 / 14:20」两行排版，比原来一行日期更易扫读；副标题带车辆与备注。</li>
+    <li><b>空态有出口</b>：不再只有一句「没有支出」，下面列出「其它分类」可直接跳过去。</li>
+  </ol>
+
+  <h3>普通用户怎么进（你问的第二个问题）</h3>
+  <p>目前<b>只有 AI 能进</b>——全站只有 <code>pages/summary</code> 的转发逻辑会 redirect 到这里，普通用户点不到。建议补两个入口：</p>
+  <ul>
+    <li><b>数据总览 → 分类行可点</b>：现在点分类行只是页内高亮（<code>onTapCatRow</code>），改成跳转到分类明细页，把当前区间带过去。这是最自然的入口，改造成本最低。</li>
+    <li><b>车辆详情 → 分类支出小列表</b>：该车的分类金额列表，点某一类进分类明细（带 <code>id</code>，只看这辆车）。</li>
+  </ul>
+  <p style="margin-top:10px;">另外建议在记录页的筛选面板里，选好类别后加一句「查看该分类汇总 ›」，把「筛出来看」和「看汇总」连起来。</p>
+</div>
+
+</body>
+</html>

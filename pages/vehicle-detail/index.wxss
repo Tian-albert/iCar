@@ -411,3 +411,55 @@
   font-size: 24rpx;
   color: var(--color-primary);
 }
+
+/* ---------- 分类支出（今年） ---------- */
+.catc-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+}
+.catc-row + .catc-row {
+  border-top: 1rpx solid var(--color-divider);
+}
+.catc-emoji {
+  width: 44rpx;
+  font-size: 26rpx;
+  flex-shrink: 0;
+}
+.catc-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--color-text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.catc-pct {
+  width: 90rpx;
+  text-align: right;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+  flex-shrink: 0;
+}
+.catc-amt {
+  width: 150rpx;
+  margin-left: 12rpx;
+  text-align: right;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+/* 箭头热区：视觉小箭头，实际可点区域撑开 */
+.catc-chev {
+  width: 44rpx;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 4rpx;
+  font-size: 26rpx;
+  color: var(--color-text-4);
+  flex-shrink: 0;
+}

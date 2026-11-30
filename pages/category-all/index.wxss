@@ -1,0 +1,130 @@
+/* 分类全部明细页：顶部汇总 + 长列表（每屏 10 条） */
+.page {
+  padding: 24rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.card {
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  border-radius: 24rpx;
+  background: var(--color-card);
+}
+
+/* ---------- 顶部汇总 ---------- */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.head-left {
+  flex: 1;
+  min-width: 0;
+}
+.head-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-1);
+}
+.head-range {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+.head-amount {
+  margin-left: 20rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+
+/* ---------- 月份分隔 ---------- */
+.month-sep {
+  padding: 20rpx 0 10rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--color-text-3);
+}
+.list .tx:first-child,
+.month-sep + .tx {
+  border-top: 0;
+}
+
+/* ---------- 明细行 ---------- */
+.tx {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-top: 1rpx solid var(--color-divider);
+}
+.tx-date {
+  width: 84rpx;
+  flex-shrink: 0;
+  line-height: 1.35;
+}
+.tx-day {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.tx-time {
+  display: block;
+  font-size: 20rpx;
+  color: var(--color-text-3);
+}
+.tx-info {
+  flex: 1;
+  min-width: 0;
+}
+.tx-title {
+  font-size: 26rpx;
+  color: var(--color-text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tx-car {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tx-amt {
+  margin-left: 16rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+
+/* ---------- 底部状态 ---------- */
+.foot {
+  padding: 24rpx 0 8rpx;
+  text-align: center;
+}
+.foot-more {
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+.foot-done {
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+
+/* ---------- 空态 ---------- */
+.empty {
+  padding: 70rpx 20rpx;
+  text-align: center;
+}
+.empty-icon {
+  font-size: 76rpx;
+  opacity: 0.35;
+}
+.empty-t {
+  margin-top: 22rpx;
+  font-size: 27rpx;
+  color: var(--color-text-2);
+}

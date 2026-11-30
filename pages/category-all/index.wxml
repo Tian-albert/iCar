@@ -1,0 +1,42 @@
+<page-meta page-style="{{pageStyle}}" />
+<view class="page">
+
+  <!-- 顶部汇总：这条分类在这段时间一共多少 -->
+  <view wx:if="{{hasData}}" class="head card">
+    <view class="head-left">
+      <view class="head-name">{{categoryName}}</view>
+      <view class="head-range">{{rangeText}} · {{totalCount}} 笔</view>
+    </view>
+    <view class="head-amount">{{totalText}}</view>
+  </view>
+
+  <!-- 明细列表：首屏 10 条，触底每次 +10 -->
+  <view wx:if="{{hasData}}" class="card list">
+    <block wx:for="{{items}}" wx:key="id">
+      <view wx:if="{{item.monthLabel}}" class="month-sep">{{item.monthLabel}}</view>
+      <view class="tx">
+        <view class="tx-date"><text class="tx-day">{{item.day}}</text><text class="tx-time">{{item.time}}</text></view>
+        <view class="tx-info">
+          <view class="tx-title">{{item.title}}</view>
+          <view wx:if="{{item.sub}}" class="tx-car">{{item.sub}}</view>
+        </view>
+        <view class="tx-amt">{{item.amountText}}</view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 底部状态：还有更多 / 已全部加载 -->
+  <view wx:if="{{hasData}}" class="foot">
+    <text wx:if="{{hasMore}}" class="foot-more">上拉加载更多</text>
+    <text wx:elif="{{allLoaded}}" class="foot-done">已全部加载（{{totalCount}} 笔）</text>
+  </view>
+
+  <!-- 空态 -->
+  <view wx:if="{{!hasData}}" class="card">
+    <view class="empty">
+      <view class="empty-icon">🧾</view>
+      <view class="empty-t">这段时间没有「{{categoryName}}」的支出</view>
+    </view>
+  </view>
+
+</view>

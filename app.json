@@ -17,6 +17,7 @@
     "pages/statistics/index",
     "pages/summary/index",
     "pages/category/index",
+    "pages/category-all/index",
     "pages/records/index",
     "pages/data-transfer/index",
     "pages/about/index",

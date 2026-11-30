@@ -82,13 +82,22 @@ Page({
     donutTotal: '',
     /** 环图选中扇区：-1 = 无；比例条与它联动 */
     activeCat: -1,
-    catRows: [] as Array<{ name: string; amountText: string; percent: string; color: string; width: string }>,
+    catRows: [] as Array<{
+      name: string;
+      amountText: string;
+      /** 占比文案（34.8%），比例条右侧展示 */
+      percentText: string;
+      color: string;
+      width: string;
+    }>,
     carRows: [] as CarRowView[],
     emptyChart: false,
     /** 是否由小微卡片接力进入（仅用于埋点/调试，不影响渲染） */
     fromAgent: false,
     /** 接力指定的分类名：进页面后自动滚到分类卡并高亮（如「加油」） */
     focusCat: '',
+    /** 分类区首次提示「点 › 看某类明细」，用户关掉后不再显示 */
+    showCatTip: false,
     /** 接力指定 focus=energy：滚到能耗指标卡（用户问油耗/电耗时） */
     focusEnergy: false,
     /** 指标卡三：油费合计 / 平均油耗 / 平均电耗 */
@@ -187,7 +196,15 @@ Page({
         fromAgent,
         // focus=category&cat=加油 → 定位到该分类；focus=energy → 定位到能耗卡
         focusCat: q.cat ? decodeURIComponent(q.cat) : '',
-        focusEnergy: q.focus === 'energy'
+        focusEnergy: q.focus === 'energy',
+        // 首次进总览页提示「点 › 看某类明细」，用户关过一次就不再打扰
+        showCatTip: (() => {
+          try {
+            return !wx.getStorageSync('icar:catTipDismissed');
+          } catch (e) {
+            return false;
+          }
+        })()
       },
       () => this.load()
     );
@@ -293,9 +310,9 @@ Page({
       activeCat: -1,
       catRows: snap.categories.map(c => ({
         name: c.name,
-        // 金额 + 笔数：「¥4,180.00 · 12 次」比光一个金额更像明细
-        amountText: `¥${c.amount.toFixed(2)} · ${c.count} 次`,
-        percent: `${c.percent}%`,
+        // 加了箭头后横向变挤：金额只留数字，笔数移到占比里
+        amountText: `¥${c.amount.toFixed(2)}`,
+        percentText: `${c.percent}%`,
         color: c.color,
         // 条宽用占比，最短留 4% 免得看不见
         width: `${Math.max(4, c.percent)}%`
@@ -502,6 +519,40 @@ Page({
   onTapCatRow(e: WechatMiniprogram.TouchEvent) {
     const idx = Number(e.currentTarget.dataset.idx);
     this.setData({ activeCat: idx === this.data.activeCat ? -1 : idx });
+  },
+
+  /**
+   * 点分类行最右侧的箭头 → 进该分类明细页。
+   *
+   * 与整行的 onTapCatRow 分工：整行只做「高亮 + 环图联动」，箭头才跳转。
+   * 箭头上用 catchtap 阻断冒泡，所以不会同时触发高亮。
+   */
+  onTapCatDetail(e: WechatMiniprogram.TouchEvent) {
+    const name = String(e.currentTarget.dataset.name || '');
+    if (!name) return;
+
+    // 把当前区间原样带过去，否则明细页会回落到「今年」
+    const { rangeType, year, month, startDate, endDate } = this.data;
+    const parts = [
+      `cat=${encodeURIComponent(name)}`,
+      `rangeType=${rangeType}`,
+      rangeType === 'year' || rangeType === 'month' ? `year=${year}` : '',
+      rangeType === 'month' ? `month=${month}` : '',
+      rangeType === 'custom' && startDate ? `start=${startDate}` : '',
+      rangeType === 'custom' && endDate ? `end=${endDate}` : ''
+    ].filter(Boolean);
+
+    wx.navigateTo({ url: `/pages/category/index?${parts.join('&')}` });
+  },
+
+  /** 关掉「点 › 看明细」的首次提示 */
+  onDismissCatTip() {
+    try {
+      wx.setStorageSync('icar:catTipDismissed', 1);
+    } catch (e) {
+      // 存不了就每次显示，不影响功能
+    }
+    this.setData({ showCatTip: false });
   },
 
   onRangeChange(e: WechatMiniprogram.TouchEvent) {

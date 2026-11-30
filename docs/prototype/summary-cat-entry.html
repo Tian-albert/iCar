@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>总览页分类入口方案</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #eef1f6; padding: 32px 20px 60px; color: #1a2233;
+  }
+  h1 { font-size: 20px; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: #6b7486; margin-bottom: 26px; }
+  .row { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 40px; }
+  .phone {
+    width: 330px; background: #f5f7fa; border-radius: 26px; overflow: hidden;
+    box-shadow: 0 8px 28px rgba(20,30,60,.12); padding-bottom: 16px;
+  }
+  .pl { font-size: 13px; font-weight: 600; color: #3b6ff6; margin-bottom: 10px; padding-left: 4px; }
+  .pl span { font-weight: 400; color: #6b7486; }
+  .pl .bad { color: #d9534f; }
+  .pl .good { color: #0f9d58; }
+  .navbar { height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .body { padding: 6px 13px 0; }
+  .card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .sec-title { font-size: 13px; font-weight: 600; color: #3d4657; margin: 16px 3px 9px; }
+
+  /* 环图占位 */
+  .donut {
+    width: 150px; height: 150px; border-radius: 50%; margin: 4px auto 14px;
+    background: conic-gradient(#3b6ff6 0 34.8%, #f2a33c 34.8% 43%, #5bbf8a 43% 83.1%, #b48cf2 83.1% 86.7%, #dfe4ee 86.7% 100%);
+    position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .donut::after {
+    content: '¥12,000'; position: absolute; width: 96px; height: 96px; border-radius: 50%;
+    background: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #1a2233;
+  }
+
+  /* ---------- 分类行：方案 A（现状） ---------- */
+  .cat-row {
+    display: flex; align-items: center; padding: 7px 8px; border-radius: 7px;
+  }
+  .cat-row.on { background: #f5f8ff; }
+  .cat-name { width: 52px; font-size: 12px; color: #3d4657; flex-shrink: 0; }
+  .cat-track { flex: 1; height: 6px; border-radius: 3px; background: #eef1f6; overflow: hidden; }
+  .cat-fill { height: 100%; border-radius: 3px; }
+  .cat-amount { width: 70px; text-align: right; font-size: 12px; font-weight: 600; }
+
+  /* ---------- 分类行：方案 B（新增箭头） ---------- */
+  .cat-track-short { flex: 0 0 88px; height: 6px; border-radius: 3px; background: #eef1f6; overflow: hidden; }
+  .cat-pct { width: 44px; text-align: right; font-size: 11px; color: #8b93a5; flex-shrink: 0; }
+  .cat-arrow {
+    width: 22px; flex-shrink: 0; text-align: center; font-size: 15px;
+    color: #c4cad8; margin-left: 4px;
+  }
+  .cat-arrow:active { color: #3b6ff6; }
+
+  /* ---------- 对比标注 ---------- */
+  .mark {
+    display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px;
+    vertical-align: 2px; margin-left: 6px;
+  }
+  .mark-bad { background: #fdecea; color: #d9534f; }
+  .mark-good { background: #e7f7ee; color: #0f9d58; }
+
+  .note { max-width: 760px; background: #fff; border-radius: 14px; padding: 20px 24px; font-size: 13px; line-height: 1.85; color: #3d4657; }
+  .note h3 { font-size: 14px; margin: 0 0 10px; }
+  .note h3 + h3 { margin-top: 20px; }
+  .note table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+  .note th, .note td { border: 1px solid #e6eaf2; padding: 8px 10px; text-align: left; vertical-align: top; }
+  .note th { background: #f7f9fc; font-weight: 600; }
+  .note code { background: #f2f4f8; padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #3b6ff6; }
+  .ok { color: #0f9d58; font-weight: 600; }
+  .warn { color: #d9534f; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>总览页 · 分类入口方案</h1>
+<p class="sub">左：现状（整行可点但只高亮）· 右：你的方案（比例条缩短 + 右侧箭头进明细，保留高亮）</p>
+
+<div class="row">
+
+  <!-- 现状 -->
+  <div class="phone-wrap">
+    <div class="pl">现状 <span class="bad">整行可点 → 只高亮，进不去</span></div>
+    <div class="phone">
+      <div class="navbar">数据总览</div>
+      <div class="body">
+        <div class="sec-title">分类支出</div>
+        <div class="card">
+          <div class="donut"></div>
+          <div class="cat-row">
+            <span class="cat-name">加油</span>
+            <span class="cat-track"><span class="cat-fill" style="width:100%;background:#3b6ff6;display:block"></span></span>
+            <span class="cat-amount">¥4,180</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-name">保险</span>
+            <span class="cat-track"><span class="cat-fill" style="width:100%;background:#5bbf8a;display:block"></span></span>
+            <span class="cat-amount">¥4,800</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-name">停车</span>
+            <span class="cat-track"><span class="cat-fill" style="width:24%;background:#f2a33c;display:block"></span></span>
+            <span class="cat-amount">¥980</span>
+          </div>
+          <div class="cat-row">
+            <span class="cat-name">洗车</span>
+            <span class="cat-track"><span class="cat-fill" style="width:11%;background:#b48cf2;display:block"></span></span>
+            <span class="cat-amount">¥430</span>
+          </div>
+        </div>
+        <div class="sec-title">各车明细</div>
+        <div class="card" style="font-size:12px;color:#8b93a5;padding:22px;text-align:center">…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方案 B -->
+  <div class="phone-wrap">
+    <div class="pl">方案 B <span class="good">比例条缩短 + 右侧箭头</span></div>
+    <div class="phone">
+      <div class="navbar">数据总览</div>
+      <div class="body">
+        <div class="sec-title">分类支出</div>
+        <div class="card">
+          <div class="donut"></div>
+
+          <div class="cat-row">
+            <span class="cat-name">加油</span>
+            <span class="cat-track-short"><span class="cat-fill" style="width:100%;background:#3b6ff6;display:block"></span></span>
+            <span class="cat-pct">34.8%</span>
+            <span class="cat-amount">¥4,180</span>
+            <span class="cat-arrow">›</span>
+          </div>
+
+          <div class="cat-row">
+            <span class="cat-name">保险</span>
+            <span class="cat-track-short"><span class="cat-fill" style="width:100%;background:#5bbf8a;display:block"></span></span>
+            <span class="cat-pct">40.1%</span>
+            <span class="cat-amount">¥4,800</span>
+            <span class="cat-arrow">›</span>
+          </div>
+
+          <!-- 高亮态：点行本身 -->
+          <div class="cat-row on">
+            <span class="cat-name">停车</span>
+            <span class="cat-track-short"><span class="cat-fill" style="width:24%;background:#f2a33c;display:block"></span></span>
+            <span class="cat-pct">8.2%</span>
+            <span class="cat-amount">¥980</span>
+            <span class="cat-arrow">›</span>
+          </div>
+
+          <div class="cat-row">
+            <span class="cat-name">洗车</span>
+            <span class="cat-track-short"><span class="cat-fill" style="width:11%;background:#b48cf2;display:block"></span></span>
+            <span class="cat-pct">3.6%</span>
+            <span class="cat-amount">¥430</span>
+            <span class="cat-arrow">›</span>
+          </div>
+        </div>
+        <div class="sec-title">各车明细</div>
+        <div class="card" style="font-size:12px;color:#8b93a5;padding:22px;text-align:center">…</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="note">
+  <h3>方案评估：可行，但有一处要改</h3>
+
+  <table>
+    <tr>
+      <th style="width:110px">你的想法</th>
+      <th>我的判断</th>
+    </tr>
+    <tr>
+      <td><b>比例条缩短</b></td>
+      <td class="ok">✓ 同意。现在比例条是 <code>flex:1</code>，和金额抢宽度，视觉上「条」比「数字」还抢眼。固定成 88px 后，名字/条/占比/金额/箭头五段各有定宽，排版稳定，也腾出了箭头的位置。</td>
+    </tr>
+    <tr>
+      <td><b>最右边加小箭头，点箭头才进明细</b></td>
+      <td class="warn">✓ 方向对，但「只有箭头能点」有风险——箭头只有 22px 宽，手指点不准。建议：<b>箭头本身可点（热区放大到 44×44px）</b>，同时整行也仍可点高亮，两者互不干扰。</td>
+    </tr>
+    <tr>
+      <td><b>保留原来的高亮</b></td>
+      <td class="ok">✓ 必须保留。高亮的作用是「和环图联动」——点环图某一段，列表对应行高亮；点列表某行，环图那段放大。这是现有交互，不该破坏。</td>
+    </tr>
+  </table>
+
+  <h3>关键冲突：一次点击只能做一件事</h3>
+  <p>如果「整行可点」= 高亮、「箭头可点」= 跳转，那么手势是清晰的：</p>
+  <ul style="padding-left:20px;margin:8px 0">
+    <li>点<b>行的任意位置（箭头除外）</b> → 高亮 + 环图联动</li>
+    <li>点<b>最右侧箭头</b> → 进该分类明细页（带当前区间）</li>
+  </ul>
+  <p>技术上用 <code>catchtap</code> 在箭头上阻断冒泡即可，不会触发整行的 <code>bindtap</code>。</p>
+
+  <h3>一个建议：箭头别太隐蔽</h3>
+  <p>22px 的灰色 <code>›</code> 容易被当成装饰。两个选择：</p>
+  <ul style="padding-left:20px;margin:8px 0">
+    <li><b>A. 箭头常显</b>（图示这样）——干净，但用户未必知道能点</li>
+    <li><b>B. 行被选中（高亮）时才显示箭头</b>——先点行高亮，箭头出现，再点进明细。多一步，但意图更明确</li>
+  </ul>
+  <p>我倾向 <b>A + 首次提示</b>：箭头常显，第一次进总览页时在分类区顶部加一行浅色提示「点 › 看某类明细」，用户点过一次就不再显示（存本地标记）。</p>
+
+  <h3>顺带发现的一个问题</h3>
+  <p>现在 <code>.cat-name</code> 固定 52px、<code>.cat-amount</code> 固定 70px，如果分类名很长（比如自定义的「汽车美容养护」）会被截断且没有省略号。加上箭头后横向更挤，建议：</p>
+  <ul style="padding-left:20px;margin:8px 0">
+    <li>名字改成 <code>flex: 1; min-width: 0;</code> + 单行省略</li>
+    <li>比例条固定 88px，占比固定 44px，金额固定 70px，箭头 22px</li>
+  </ul>
+  <p>这样长名字会自动缩短并显示「…」，不会把箭头挤出去。</p>
+
+  <h3>结论</h3>
+  <p>方案可行，我按这个做，微调两处：<b>①箭头热区放大到 44×44</b>（视觉仍是小箭头）、<b>②长分类名省略处理</b>。你确认后我开工。</p>
+</div>
+
+</body>
+</html>

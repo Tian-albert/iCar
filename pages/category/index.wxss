@@ -1,10 +1,9 @@
 /*
- * 分类专项页样式。
+ * 分类专项页样式（v2）。
  *
  * 注意：本页用到的类必须**自己定义**——app.wxss 里只有 .card 和 .empty-state，
- * .metric-card / .metric-col / .metric-value / .metric-label / .sec-title / .empty
- * 都定义在 pages/summary/index.wxss 里，页面级样式不会跨页生效。
- * 上一版漏了这几个，结果整页只有裸文字、没有卡片和排版。
+ * 页面级样式不跨页生效。曾经漏定义 metric-* 导致整页只有裸文字。
+ * tests/demo-seed-safety.test.ts 里有守卫，会检查每个 class 都有样式。
  */
 
 /* 页面容器：左右留白 + 底部安全区 */
@@ -12,124 +11,346 @@
   padding: 24rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
 }
 
-/* ---------- 页头：分类名 + 区间 ---------- */
-.header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  background: var(--color-card);
-  border-radius: 24rpx;
-  padding: 24rpx;
+/* ---------- Hero：蓝色渐变（与全站主色一致），金额是主角 ---------- */
+.hero {
+  padding: 28rpx 28rpx 30rpx;
   margin-bottom: 16rpx;
+  border-radius: 24rpx;
+  /* 渐变用主色 → 深主色：与全站主色一致，但更有层次 */
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  color: var(--color-on-dark);
 }
-.cat-name {
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hero-icon {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 34rpx;
-  font-weight: 700;
-  color: var(--color-text-1);
 }
-.cat-range {
+.hero-range {
+  padding: 8rpx 20rpx;
+  border-radius: 40rpx;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 22rpx;
+}
+.hero-range-dim {
+  background: rgba(255, 255, 255, 0.32);
+}
+.hero-name {
+  margin: 22rpx 0 4rpx;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+.hero-amount {
+  font-size: 60rpx;
+  font-weight: 700;
+  letter-spacing: -1rpx;
+  line-height: 1.15;
+}
+.hero-meta {
+  margin-top: 12rpx;
   font-size: 24rpx;
-  color: var(--color-text-3);
+  opacity: 0.85;
 }
 
-/* ---------- 指标卡：三列等分 ---------- */
-.metric-card {
+/* ---------- 三个小指标 ---------- */
+.mini-row {
   display: flex;
-  background: var(--color-card);
-  border-radius: 24rpx;
-  padding: 24rpx 0;
+  gap: 16rpx;
   margin-bottom: 16rpx;
 }
-.metric-col {
+.mini {
   flex: 1;
+  padding: 22rpx 12rpx;
+  border-radius: 20rpx;
+  background: var(--color-card);
   text-align: center;
-  border-right: 1rpx solid var(--color-line);
 }
-.metric-col:last-child {
-  border-right: none;
-}
-.metric-value {
+.mini-v {
   font-size: 32rpx;
   font-weight: 700;
   color: var(--color-text-1);
-  letter-spacing: -0.5rpx;
 }
-.metric-label {
-  margin-top: 8rpx;
-  font-size: 22rpx;
+.mini-l {
+  margin-top: 6rpx;
+  font-size: 21rpx;
   color: var(--color-text-3);
-}
-
-.per-km-line {
-  margin: -8rpx 4rpx 24rpx;
-  font-size: 22rpx;
-  color: var(--color-text-3);
-}
-
-/* ---------- 区块标题 ---------- */
-.sec-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 32rpx 0 16rpx;
-  font-size: 26rpx;
-  font-weight: 600;
-  color: var(--color-text-2);
 }
 
 /* ---------- 卡片容器 ---------- */
 .card {
-  background: var(--color-card);
+  padding: 24rpx;
+  margin-bottom: 16rpx;
   border-radius: 24rpx;
-  padding: 8rpx 24rpx;
+  background: var(--color-card);
 }
 
-/* ---------- 列表行 ---------- */
-.row {
+/* ---------- 占比进度条 ---------- */
+.share-card {
+  padding: 24rpx;
+}
+.share-title {
+  margin-bottom: 16rpx;
+  font-size: 23rpx;
+  color: var(--color-text-3);
+}
+.share-track {
+  display: flex;
+  height: 18rpx;
+  border-radius: 10rpx;
+  overflow: hidden;
+  background: var(--color-fill);
+}
+.share-fill {
+  height: 100%;
+  background: var(--color-primary);
+}
+.share-rest {
+  flex: 1;
+  height: 100%;
+  background: var(--color-divider);
+}
+.share-legend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14rpx;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+}
+.dot {
+  display: inline-block;
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 8rpx;
+  border-radius: 50%;
+  vertical-align: 1rpx;
+}
+.dot-a {
+  background: var(--color-primary);
+}
+.dot-b {
+  background: var(--color-divider);
+}
+
+/* ---------- 区块标题 ---------- */
+.sec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 28rpx 4rpx 14rpx;
+}
+.sec-t {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.sec-more {
+  font-size: 23rpx;
+  color: var(--color-primary);
+}
+
+/* ---------- 按车拆分 ---------- */
+.car-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 18rpx 0;
-  border-bottom: 1rpx solid var(--color-divider);
+  padding: 16rpx 0;
 }
-.row:last-child {
-  border-bottom: 0;
+.car-item + .car-item {
+  border-top: 1rpx solid var(--color-divider);
 }
-.row-main {
+.car-badge {
+  width: 60rpx;
+  height: 60rpx;
+  margin-right: 16rpx;
+  border-radius: 18rpx;
+  background: var(--color-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  flex-shrink: 0;
+}
+.car-info {
   flex: 1;
   min-width: 0;
 }
-.row-title {
-  font-size: 27rpx;
+.car-name {
+  font-size: 26rpx;
   color: var(--color-text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.row-energy {
+.car-tag {
   margin-left: 10rpx;
-  padding: 0 8rpx;
-  border-radius: 6rpx;
+  padding: 1rpx 10rpx;
+  border-radius: 8rpx;
   background: var(--color-fill);
-  font-size: 18rpx;
-  line-height: 28rpx;
+  font-size: 19rpx;
   color: var(--color-text-3);
   vertical-align: 2rpx;
 }
-.row-sub {
-  margin-top: 4rpx;
-  font-size: 22rpx;
-  color: var(--color-text-3);
+.car-bar-track {
+  height: 8rpx;
+  margin-top: 10rpx;
+  border-radius: 4rpx;
+  overflow: hidden;
+  background: var(--color-fill);
 }
-.row-amount {
-  flex-shrink: 0;
+.car-bar-fill {
+  height: 100%;
+  border-radius: 4rpx;
+  background: var(--color-primary);
+}
+.car-cnt {
+  width: 76rpx;
   margin-left: 16rpx;
-  font-size: 28rpx;
+  text-align: right;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+  flex-shrink: 0;
+}
+.car-amt {
+  width: 160rpx;
+  margin-left: 12rpx;
+  text-align: right;
+  font-size: 27rpx;
   font-weight: 600;
   color: var(--color-text-1);
+  flex-shrink: 0;
+}
+
+/* ---------- 明细行：日期两行排版 ---------- */
+.tx {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+}
+.tx + .tx {
+  border-top: 1rpx solid var(--color-divider);
+}
+.tx-date {
+  width: 84rpx;
+  flex-shrink: 0;
+  line-height: 1.35;
+}
+.tx-day {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.tx-time {
+  display: block;
+  font-size: 20rpx;
+  color: var(--color-text-3);
+}
+.tx-info {
+  flex: 1;
+  min-width: 0;
+}
+.tx-title {
+  font-size: 26rpx;
+  color: var(--color-text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tx-car {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tx-amt {
+  margin-left: 16rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+
+/* 底部「查看全部」入口 */
+.all-link {
+  padding: 22rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-primary);
 }
 
 /* ---------- 空态 ---------- */
 .empty {
-  padding: 80rpx 0;
+  padding: 60rpx 20rpx;
   text-align: center;
+}
+.empty-icon {
+  font-size: 76rpx;
+  opacity: 0.35;
+}
+.empty-t {
+  margin-top: 22rpx;
+  font-size: 27rpx;
+  color: var(--color-text-2);
+}
+.empty-d {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--color-text-3);
+}
+
+/* 空态里的「其它分类」出口 */
+.other-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+}
+.other-row + .other-row {
+  border-top: 1rpx solid var(--color-divider);
+}
+.other-emoji {
+  width: 44rpx;
+  font-size: 26rpx;
+  flex-shrink: 0;
+}
+.other-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: var(--color-text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.other-pct {
+  width: 90rpx;
+  text-align: right;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+  flex-shrink: 0;
+}
+.other-amt {
+  width: 150rpx;
+  margin-left: 12rpx;
+  text-align: right;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+.other-chev {
+  width: 32rpx;
+  text-align: right;
   font-size: 26rpx;
   color: var(--color-text-3);
+  flex-shrink: 0;
 }

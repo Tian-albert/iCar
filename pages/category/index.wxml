@@ -1,52 +1,115 @@
 <page-meta page-style="{{pageStyle}}" />
 <view class="page">
-  <!-- 分类标题 + 区间 -->
-  <view class="header card">
-    <view class="cat-name">{{categoryName}}</view>
-    <view class="cat-range">{{rangeText}}</view>
+
+  <!-- Hero：金额是主角，区间胶囊在右上角 -->
+  <view class="hero">
+    <view class="hero-top">
+      <view class="hero-icon">{{catEmoji}}</view>
+      <view class="hero-range" hover-class="hero-range-dim" bindtap="onPickRange">{{rangeText}} ▾</view>
+    </view>
+    <view class="hero-name">{{categoryName}}</view>
+    <view class="hero-amount">{{totalText}}</view>
+    <view class="hero-meta">{{countText}} 笔 · 平均每笔 {{avgText}}</view>
   </view>
 
-  <!-- 核心指标 -->
-  <view class="metric-card">
-    <view class="metric-col">
-      <view class="metric-value">{{totalText}}</view>
-      <view class="metric-label">该分类支出</view>
+  <!-- 三个小指标 -->
+  <view class="mini-row">
+    <view class="mini">
+      <view class="mini-v">{{percentText}}%</view>
+      <view class="mini-l">占全部支出</view>
     </view>
-    <view class="metric-col">
-      <view class="metric-value">{{countText}}</view>
-      <view class="metric-label">笔数</view>
+    <view class="mini">
+      <view class="mini-v">{{perKmText}}</view>
+      <view class="mini-l">每公里</view>
     </view>
-    <view class="metric-col">
-      <view class="metric-value">{{percentText}}%</view>
-      <view class="metric-label">占全部支出</view>
+    <view class="mini">
+      <view class="mini-v">{{carCountText}}</view>
+      <view class="mini-l">涉及车辆</view>
     </view>
   </view>
 
-  <view class="per-km-line">每公里 ¥{{perKmText}}</view>
+  <!-- 占比进度条：一眼看出这类花得多不多 -->
+  <view wx:if="{{hasData}}" class="card share-card">
+    <view class="share-title">在全部支出中的占比</view>
+    <view class="share-track">
+      <view class="share-fill" style="width:{{percentWidth}}%"></view>
+      <view class="share-rest"></view>
+    </view>
+    <view class="share-legend">
+      <text><text class="dot dot-a"></text>{{categoryName}} {{totalText}}</text>
+      <text><text class="dot dot-b"></text>其它 {{otherText}}</text>
+    </view>
+  </view>
 
   <!-- 按车拆分 -->
-  <view wx:if="{{carRows.length > 0}}" class="sec-title">按车拆分</view>
-  <view wx:if="{{carRows.length > 0}}" class="card">
-    <view wx:for="{{carRows}}" wx:key="carSourceId" class="row">
-      <view class="row-main">
-        <view class="row-title">{{item.name}}<text class="row-energy">{{item.energyText}}</text></view>
-        <view class="row-sub">{{item.count}} 笔</view>
+  <block wx:if="{{carRows.length > 0}}">
+    <view class="sec"><text class="sec-t">按车拆分</text></view>
+    <view class="card">
+      <view wx:for="{{carRows}}" wx:key="carSourceId" class="car-item">
+        <view class="car-badge">{{item.emoji}}</view>
+        <view class="car-info">
+          <view class="car-name">{{item.name}}<text class="car-tag">{{item.energyText}}</text></view>
+          <view class="car-bar-track">
+            <view class="car-bar-fill" style="width:{{item.width}}"></view>
+          </view>
+        </view>
+        <view class="car-cnt">{{item.count}} 笔</view>
+        <view class="car-amt">{{item.amountText}}</view>
       </view>
-      <view class="row-amount">{{item.amountText}}</view>
     </view>
-  </view>
+  </block>
 
-  <!-- 明细 -->
-  <view wx:if="{{items.length > 0}}" class="sec-title">明细</view>
-  <view wx:if="{{items.length > 0}}" class="card">
-    <view wx:for="{{items}}" wx:key="dateText" class="row">
-      <view class="row-main">
-        <view class="row-title">{{item.name}}</view>
-        <view class="row-sub">{{item.dateText}}</view>
+  <!-- 最近明细 -->
+  <block wx:if="{{hasData}}">
+    <view class="sec">
+      <text class="sec-t">最近明细</text>
+      <text wx:if="{{totalCount > 10}}" class="sec-more" bindtap="onOpenAll">全部 {{totalCount}} 笔 ›</text>
+    </view>
+    <view class="card">
+      <view wx:for="{{items}}" wx:key="id" class="tx">
+        <view class="tx-date"><text class="tx-day">{{item.day}}</text><text class="tx-time">{{item.time}}</text></view>
+        <view class="tx-info">
+          <view class="tx-title">{{item.title}}</view>
+          <view wx:if="{{item.sub}}" class="tx-car">{{item.sub}}</view>
+        </view>
+        <view class="tx-amt">{{item.amountText}}</view>
       </view>
-      <view class="row-amount">{{item.amountText}}</view>
     </view>
-  </view>
+    <!-- 只有 10 笔以内也给个入口，方便去全部页看完整列表 -->
+    <view wx:if="{{totalCount <= 10 && totalCount > 0}}" class="all-link" hover-class="hover-dim" bindtap="onOpenAll">
+      查看全部 {{totalCount}} 笔 ›
+    </view>
+  </block>
 
-  <view wx:if="{{!hasData}}" class="empty">这段时间没有「{{categoryName}}」的支出</view>
+  <!-- 空态：给出口，而不是一句「没有支出」就结束 -->
+  <block wx:if="{{!hasData}}">
+    <view class="card">
+      <view class="empty">
+        <view class="empty-icon">{{catEmoji}}</view>
+        <view class="empty-t">这段时间没有「{{categoryName}}」的支出</view>
+        <view class="empty-d">换个时间区间看看，或者记一笔</view>
+      </view>
+    </view>
+
+    <block wx:if="{{otherCats.length > 0}}">
+      <view class="sec"><text class="sec-t">其它分类</text></view>
+      <view class="card">
+        <view
+          wx:for="{{otherCats}}"
+          wx:key="name"
+          hover-class="hover-dim"
+          class="other-row"
+          data-name="{{item.name}}"
+          bindtap="onPickOther"
+        >
+          <text class="other-emoji">{{item.emoji}}</text>
+          <text class="other-name">{{item.name}}</text>
+          <text class="other-pct">{{item.percentText}}</text>
+          <text class="other-amt">{{item.amountText}}</text>
+          <text class="other-chev">›</text>
+        </view>
+      </view>
+    </block>
+  </block>
+
 </view>

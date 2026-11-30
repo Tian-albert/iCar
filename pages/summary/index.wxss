@@ -183,6 +183,90 @@
 .cat-row-active {
   background: var(--color-fill);
 }
+/*
+ * 分类行五段布局：名字(flex) | 条(88rpx) | 占比(88rpx) | 金额(150rpx) | 箭头(56rpx 热区)
+ *
+ * 比例条原来是 flex:1，和金额抢宽度，视觉上「条」比「数字」还抢眼；
+ * 固定宽度后排版稳定，也给箭头腾出了位置。
+ * 名字用 flex + 省略号：自定义分类名（如「汽车美容养护」）不会把箭头挤出去。
+ */
+.cat-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: var(--color-text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cat-track {
+  flex: 0 0 88rpx;
+  height: 12rpx;
+  margin-left: 12rpx;
+  border-radius: 6rpx;
+  background: var(--color-fill);
+  overflow: hidden;
+}
+
+.cat-pct {
+  flex: 0 0 88rpx;
+  text-align: right;
+  font-size: 21rpx;
+  color: var(--color-text-3);
+}
+
+.cat-amount {
+  flex: 0 0 150rpx;
+  text-align: right;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+}
+
+/*
+ * 箭头：视觉是小箭头，但热区撑到 56rpx 宽（配合行高够点）。
+ * 用 catchtap 阻断冒泡，所以点它不会触发整行的高亮。
+ */
+.cat-arrow {
+  flex: 0 0 56rpx;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8rpx;
+  font-size: 28rpx;
+  color: var(--color-text-3);
+}
+.cat-arrow-dim {
+  color: var(--color-primary);
+}
+
+.cat-row-active {
+  background: var(--color-fill);
+}
+
+/* 首次提示条：说明箭头可点，点一次后不再显示 */
+.cat-tip {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+  padding: 14rpx 20rpx;
+  border-radius: 14rpx;
+  background: var(--color-primary-light);
+  font-size: 22rpx;
+  color: var(--color-primary);
+}
+.cat-tip-arrow {
+  margin: 0 6rpx;
+  font-weight: 700;
+}
+.cat-tip-close {
+  margin-left: auto;
+  padding-left: 20rpx;
+  font-weight: 600;
+}
+
 .cat-name {
   width: 104rpx;
   font-size: 24rpx;
