@@ -240,3 +240,23 @@
   font-size: 22rpx;
   color: var(--color-text-3);
 }
+
+/* 认不出车时的说明：明确告诉用户「参数丢了」而不是让他猜 */
+.load-error {
+  margin-bottom: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 14rpx;
+  background: var(--color-warning-bg);
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--color-warning);
+}
+
+.load-error-text {
+  flex: 1;
+}
+.load-error-back {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+  font-weight: 600;
+}

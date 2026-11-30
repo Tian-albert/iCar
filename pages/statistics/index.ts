@@ -1,6 +1,6 @@
 // 统计看板（对齐设计报告 5.10）
 import { getStorage } from '../../store/index';
-import { getCar } from '../../services/car.service';
+import { getCar, listCars } from '../../services/car.service';
 import { listCosts, listCategories } from '../../services/cost.service';
 import { listRefuels } from '../../services/refuel.service';
 import { rebuildConsumptionsGrouped } from '../../domain/fuel.service';
@@ -21,8 +21,9 @@ import {
   EMPTY_CARD_HEIGHT
 } from '../../utils/share-card-draw';
 import { formatDate } from '../../utils/date';
-import { buildShareMessage, buildTimelineMessage, enableShareMenu } from '../../utils/share';
 import { safeBack } from '../../utils/safe-back';
+import { buildShareMessage, buildTimelineMessage, enableShareMenu } from '../../utils/share';
+
 import { resolveAgentParams } from '../../utils/agent-handoff';
 
 /**
@@ -94,7 +95,9 @@ Page({
     /** 图表粒度中文名：年→月、月→日、全部→年 */
     granLabel: '月',
     /** 分享进行中，防止重复点击 */
-    sharing: false
+    sharing: false,
+    /** 认不出车时的说明（不再静默返回，避免看起来像「页面没数据」） */
+    loadError: ''
   },
   onLoad(options: Record<string, string>) {
     const now = new Date();
@@ -117,6 +120,9 @@ Page({
       }
     }
 
+    // 车名兜底：id 万一在中转时丢了，load 里靠它反查（否则只能 safeBack）
+    (this as any)._carNameHint = q.carName ? decodeURIComponent(q.carName) : '';
+
     this.setData({
       // handoff 的 query 由开发者 encode，平台不会自动 decode，这里必须自己解
       carId: q.id ? decodeURIComponent(q.id) : '',
@@ -127,6 +133,10 @@ Page({
       month,
       fromAgent
     });
+  },
+  /** 认不出车时的出口：回到上一页（用户在提示条上点「返回」） */
+  onBackFromError() {
+    safeBack(this);
   },
   onShow() {
     this.load();
@@ -171,12 +181,47 @@ Page({
   },
   load() {
     const storage = getStorage();
-    const car = getCar(storage, this.data.carId);
+
+    /**
+     * carId 缺失 / 失效时，先用**车名反查**兜一次。
+     *
+     * 起因：AI 接力经 pages/category 中转一层，id 有可能丢，只剩车名；
+     * 原来这里直接 safeBack，用户看到的就是「跳回来 / 一片空白」——
+     * 明明数据都在，只是没认出是哪辆车。
+     */
+    let car = this.data.carId ? getCar(storage, this.data.carId) : null;
     if (!car) {
-      wx.showToast({ title: '车辆不存在', icon: 'none' });
-      safeBack(this);
+      const hint = ((this as any)._carNameHint as string) || '';
+      const carsAll = listCars(storage);
+      const hit = hint
+        ? carsAll.find(c => c.name === hint) ||
+          carsAll.find(c => c.name.includes(hint) || hint.includes(c.name))
+        : null;
+      // 只有一辆车时也别报错：用户就是想知道这辆车
+      car = hit || (carsAll.length === 1 ? carsAll[0] : null);
+      if (car) {
+        // 反查成功：把 id 补上，后续逻辑与正常路径一致
+        this.setData({ carId: car.sourceId });
+      }
+    }
+
+    if (!car) {
+      /**
+       * 认不出车时**不要静默返回**——用户会以为「页面没数据」。
+       *
+       * 之前直接 safeBack，表现就是「回答正确但页面空白」，连原因都看不到。
+       * 现在把收到的参数显示出来，用户能一眼看出是 id 丢了还是车被删了。
+       */
+      const all = listCars(storage);
+      this.setData({
+        loadError:
+          `没认出是哪辆车。收到 id=${this.data.carId || '（空）'}` +
+          `${(this as any)._carNameHint ? `、车名=${(this as any)._carNameHint}` : ''}；` +
+          `库里现有 ${all.length} 辆：${all.map(c => c.name).join('、') || '（无）'}`
+      });
       return;
     }
+
 
     const costs = listCosts(storage, car.sourceId);
     const refuels = listRefuels(storage, car.sourceId);

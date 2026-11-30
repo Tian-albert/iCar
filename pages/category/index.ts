@@ -73,17 +73,34 @@ Page({
      *   无 id  → 全车总览（pages/summary）
      */
     if (!categoryName) {
+      /**
+       * 车 id 可能没送达（handoff 的 payload 里叫 carId，query 里叫 id，
+       * 中转一层就可能只剩车名）。用**车名反查**兜底——否则转发到统计页时
+       * carId 为空，统计页会 safeBack，用户看到的就是「跳回来 / 一片空白」。
+       */
+      const carsAll = listCars(storage);
+      const nameHint = q.carName ? decodeURIComponent(q.carName) : '';
+      let carId = q.id ? decodeURIComponent(q.id) : '';
+      if (!carId && nameHint) {
+        const hit =
+          carsAll.find(c => c.name === nameHint) ||
+          carsAll.find(c => c.name.includes(nameHint) || nameHint.includes(c.name));
+        if (hit) carId = hit.sourceId;
+      }
+
+      // 区间参数名要转成统计页认的那套：range=year|month|all|custom
+      const rangeType = q.range || q.rangeType || '';
       const parts = [
-        q.id ? `id=${encodeURIComponent(q.id)}` : '',
+        carId ? `id=${encodeURIComponent(carId)}` : '',
         q.start ? `start=${q.start}` : '',
         q.end ? `end=${q.end}` : '',
-        q.rangeType ? `rangeType=${q.rangeType}` : '',
-        q.range ? `range=${q.range}` : '',
+        rangeType ? `range=${rangeType}` : '',
         q.year ? `year=${q.year}` : '',
         q.month ? `month=${q.month}` : ''
       ].filter(Boolean);
+
       wx.redirectTo({
-        url: q.id
+        url: carId
           ? `/pages/statistics/index?${parts.join('&')}`
           : `/pages/summary/index?${parts.join('&')}`
       });

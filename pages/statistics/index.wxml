@@ -1,5 +1,11 @@
 <page-meta page-style="{{pageStyle}}" />
 <view class="page">
+  <!-- 认不出车时说明原因，而不是静默返回（否则看起来就是「页面没数据」） -->
+  <view wx:if="{{loadError}}" class="load-error">
+    <text class="load-error-text">{{loadError}}</text>
+    <text class="load-error-back" bindtap="onBackFromError">返回 ›</text>
+  </view>
+
   <!-- 维度切换 -->
   <view class="range-bar">
     <view class="seg-tabs">
