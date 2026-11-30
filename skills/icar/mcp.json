@@ -7,7 +7,7 @@
           "pagePath": "pages/index/index"
         }
       },
-      "description": "列出用户名下所有车辆及其类型、当前里程。用户问「我有哪些车」「车库里有几辆」「哪些是混动」时用。只读。",
+      "description": "列出全部车辆（车名、能量类型、当前里程）。「我有几辆车」「哪些是混动」用它。只读。",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -23,6 +23,11 @@
           },
           "linkText": {
             "type": "string"
+          },
+          "pagePath": {
+            "type": "string",
+            "format": "page-link",
+            "x-link-text-field": "linkText"
           }
         }
       }
@@ -34,13 +39,13 @@
           "pagePath": "pages/category/index"
         }
       },
-      "description": "查询养车花费与能耗统计。**用户没说哪辆车且有多辆车时，返回全部车辆合计与每车明细**（「今年养车花了多少」问的是全部）；说了车名则只返回那一辆。传 categoryName 可只统计某一分类（如「今年加油花了多少钱」）。含总支出、每公里成本、油耗/电耗、有效里程。只读。",
+      "description": "养车花费与能耗统计。没说车名且多车时返回全车合计（「今年养车花了多少」问的是全部）；说了车名只返回那一辆。传 categoryName 只统计某一分类。含总支出、每公里成本、油耗/电耗、有效里程。只读。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "carName": {
             "type": "string",
-            "description": "车辆名称，如「我的 CRV」。用户明确说了哪辆车才传；没说就留空，由接口决定是单车还是全车合计"
+            "description": "车名。不说则多车时返回全车合计——「今年养车花了多少」问的是全部。"
           },
           "rangeType": {
             "type": "string",
@@ -50,31 +55,31 @@
               "all",
               "custom"
             ],
-            "description": "统计维度：year 今年（默认）、month 本月、all 全部时间、custom 自定义区间（配合 startDate/endDate，用于「最近半个月」「国庆那几天」）"
+            "description": "year 今年（默认）/ month 本月 / all 全部。"
           },
           "year": {
             "type": "number",
-            "description": "指定年份，如 2026。不传则取当前年份"
+            "description": "年份。用户指定了具体年月才传。"
           },
           "month": {
             "type": "number",
-            "description": "指定月份 1-12，仅在 rangeType 为 month 时有效"
+            "description": "月份 1-12。"
           },
           "startDate": {
             "type": "string",
-            "description": "自定义区间起点，格式 YYYY-MM-DD。用户说「最近半个月」「国庆那几天」时，把口语换算成具体日期传进来"
+            "description": "自定义区间起（YYYY-MM-DD），与 endDate 配对。"
           },
           "endDate": {
             "type": "string",
-            "description": "自定义区间终点，格式 YYYY-MM-DD，含当天。与 startDate 同时使用"
+            "description": "自定义区间止（含当天）。"
           },
           "categoryName": {
             "type": "string",
-            "description": "只看某个支出分类，如「加油」「洗车」「停车」「保险」。用户问「今年加油花了多少」时必须传，否则只能给总支出"
+            "description": "只看某个分类（加油/洗车/停车/保险）。问「今年加油花了多少」必传。"
           },
           "rangeText": {
             "type": "string",
-            "description": "模糊时间的用户原话，如「这两天」「前两天」「这几天」「前阵子」「国庆那几天」。原样传进来，由接口统一换算成具体区间并在结果里回显，不要自己猜天数"
+            "description": "模糊时间原话（「这两天」「上个月」「国庆那几天」）。接口统一换算并回显，不要自己算天数。"
           }
         }
       },
@@ -118,21 +123,7 @@
             "type": "string"
           },
           "categories": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "amount": {
-                  "type": "string"
-                },
-                "percent": {
-                  "type": "string"
-                }
-              }
-            }
+            "type": "array"
           },
           "linkText": {
             "type": "string"
@@ -152,7 +143,7 @@
           "pagePath": "pages/maintain-all/index"
         }
       },
-      "description": "查保养项剩余里程/天数与超期情况（单车 / 多车对比 / 全车汇总）。用户问某一项时传 itemName 或 question，页面会定位到该项。只读。",
+      "description": "保养项剩余里程与超期情况。对比两辆及以上传 carNames 数组。问到具体某一项（轮胎/机油）必传 itemName。只读。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -217,7 +208,7 @@
           "pagePath": "pages/records/index"
         }
       },
-      "description": "记一笔日常支出（停车、高速、洗车、保险、配件等）。**类别必须能从已有分类里匹配上**：匹配不到会返回可选类别列表，据此问用户，不要自己归到别的类别里。用户没说哪辆车且有多辆车时不要传 carName，先问。",
+      "description": "记一笔日常支出（停车/高速/洗车/保险）。加油充电用 addRefuel，保养维修引导到保养页。金额必填，类别匹配不上会返回可选列表。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -279,45 +270,45 @@
           "pagePath": "pages/records/index"
         }
       },
-      "description": "帮用户记一笔加油或充电并写入本地存储。加油量（升/度）必填；单价与实付金额给一个即可，另一个会自动反算。加满两次后才能算出油耗，因此 isFull 要如实传。缺少加油量或金额时不要调用，先追问。",
+      "description": "记一笔加油/充电，自动重算油耗区间。volume 必填，unitPrice 与 amount 给一个即可。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "volume": {
             "type": "number",
-            "description": "加油量（升）或充电量（kWh），必须大于 0。用户说「加了 40 个」即 40"
+            "description": "必填。升或 kWh。「加满 40 升」→40；「充了 60 度」→60。"
           },
           "unitPrice": {
             "type": "number",
-            "description": "单价（元/升 或 元/kWh）。与 amount 至少给一个"
+            "description": "元/升。与 amount 给一个即可，另一个自动反算。"
           },
           "amount": {
             "type": "number",
-            "description": "实付金额（元）。与 unitPrice 至少给一个；都给了以 amount 为准"
+            "description": "实付总额。与 unitPrice 给一个即可。"
           },
           "mileage": {
             "type": "number",
-            "description": "加油/充电时的总里程 km。用户没说时不传，会沿用车辆当前里程（回复里会提示可能不准）"
+            "description": "仪表盘里程。没说就不传，沿用车辆当前里程。"
           },
           "carName": {
             "type": "string",
-            "description": "车辆名称。**用户有多辆车又没说哪辆时不要传**：请先问用户是哪辆车再调用，不要传这个参数"
+            "description": "车名。多车没说时仍要调用，让接口返回追问。"
           },
           "isFull": {
             "type": "boolean",
-            "description": "这次是否加满/充满，默认 true。没加满时油耗要等下次加满才算得出"
+            "description": "说「加满」传 true；说「没加满」或只报金额，传 false。两次加满之间才算有效区间，传错油耗就废了。"
           },
           "isLowFuel": {
             "type": "boolean",
-            "description": "加油前油量/电量是否已偏低，默认 false"
+            "description": "油灯亮了传 true。"
           },
           "dateText": {
             "type": "string",
-            "description": "加油日期 YYYY-MM-DD，默认今天"
+            "description": "日期 YYYY-MM-DD。「昨天」「上周五」要换算；没说默认今天。"
           },
           "remark": {
             "type": "string",
-            "description": "备注，如「中石化 92 号」。可省略"
+            "description": "备注（地点、事由）。"
           },
           "energyType": {
             "type": "string",
@@ -325,7 +316,7 @@
               "fuel",
               "ev"
             ],
-            "description": "能量类型：用户说「加油」传 fuel，「充电」传 ev。混动车两种都会记，不说则按车辆类型推断"
+            "description": "说「加油」传 fuel，「充电」传 ev。混动车两种都记，只看车类型会记错。"
           }
         },
         "required": [
@@ -384,7 +375,7 @@
     },
     {
       "name": "addMaintain",
-      "description": "记录一次保养并重置该项的周期。必须先知道**哪辆车**与**哪一项保养**（如机油机滤）：保养项不存在时不要凭空创建，引导用户到「保养项管理」添加。金额选填，传了会同时记一笔保养支出。",
+      "description": "记一次保养并重置该项周期。必须知道哪辆车与哪一项；保养项不存在时引导用户去「保养项管理」添加，不要凭空创建。金额选填。",
       "_meta": {
         "ui": {
           "pagePath": "pages/vehicle-detail/index"
@@ -456,7 +447,7 @@
     },
     {
       "name": "addCar",
-      "description": "新增一辆车。用户说「我有一辆 CRV」「帮我加一辆纯电车」时用。车辆是全部统计的基础，没有车什么都查不了。只做最小必填：名称 + 能量类型，里程没说不编。",
+      "description": "新增一辆车。重名会被拒绝，提醒用户加区分（年份/车主）。",
       "_meta": {
         "ui": {
           "pagePath": "pages/vehicle-detail/index"
@@ -519,7 +510,7 @@
     },
     {
       "name": "updateCar",
-      "description": "修改已有车辆的信息：改名、改能量类型、改当前里程、改电池容量。必须先确定是哪辆车；改名要做重名校验。用户没说改什么时不要调用，先问。",
+      "description": "改车辆信息（改名/类型/里程/电池容量）。只传要改的那几项。",
       "_meta": {
         "ui": {
           "pagePath": "pages/vehicle-detail/index"
@@ -594,7 +585,7 @@
     },
     {
       "name": "queryRecords",
-      "description": "查用车记录（加油/保养/维修/日常支出），支持单车或全车汇总、按类型与任意区间筛选。用户问「上个月花了哪些」「最近的记录」时用；笼统问法不要传 type。只读。",
+      "description": "用车记录明细与合计。不传车名且多车时汇总全部车。",
       "_meta": {
         "ui": {
           "pagePath": "pages/records/index"
@@ -605,7 +596,7 @@
         "properties": {
           "carName": {
             "type": "string",
-            "description": "车辆名称。多辆车又没说时不要传，先问用户"
+            "description": "车名。不传且多车时汇总全部车，不要再逐辆查。"
           },
           "type": {
             "type": "string",
@@ -616,7 +607,7 @@
               "maintain",
               "repair"
             ],
-            "description": "只看某一类记录：fuel 加油/充电、maintain 保养、repair 维修、cost 仅“手动记的日常支出”（停车/洗车/保险等，不含加油充电）、all 全部（默认）。用户只说「记录」「支出记录」这类笼统说法时不要传，让它返回全部（页面落「全部」Tab，条数与回答一致）"
+            "description": "只说「加油」传 fuel，「保养」maintain；笼统说「记录」不要传，让它返回全部。"
           },
           "rangeType": {
             "type": "string",
@@ -626,7 +617,7 @@
               "all",
               "custom"
             ],
-            "description": "时间范围：all 全部（默认）、year 今年、month 本月、custom 任意区间"
+            "description": "同 queryStats。"
           },
           "year": {
             "type": "number",
@@ -638,23 +629,23 @@
           },
           "startDate": {
             "type": "string",
-            "description": "任意区间起点 YYYY-MM-DD"
+            "description": "自定义区间起（YYYY-MM-DD）。"
           },
           "endDate": {
             "type": "string",
-            "description": "任意区间终点 YYYY-MM-DD，含当天"
+            "description": "自定义区间止（含当天）。"
           },
           "limit": {
             "type": "number",
-            "description": "最多返回几条，默认 10，上限 30"
+            "description": "返回条数，用户要「全部」也不要超过 30。"
           },
           "categoryName": {
             "type": "string",
-            "description": "只看某个支出分类，如「加油」「洗车」「停车」「保险」。用户问「今年加油花了多少」时必须传，否则只能给总支出"
+            "description": "只要某个分类（停车/洗车/加油），比 type 更精确。"
           },
           "rangeText": {
             "type": "string",
-            "description": "模糊时间的用户原话，如「这两天」「前两天」「这几天」「前阵子」「国庆那几天」。原样传进来，由接口统一换算成具体区间并在结果里回显，不要自己猜天数"
+            "description": "模糊时间原话，同 queryStats。"
           }
         }
       },
@@ -685,22 +676,20 @@
             "x-link-text-field": "linkText"
           },
           "scope": {
-            "type": "string",
-            "description": "car 单车 / all 全车"
+            "type": "string"
           },
           "categoryName": {
             "type": "string"
           },
           "byCar": {
-            "type": "string",
-            "description": "全车作用域下的按车金额列表"
+            "type": "string"
           }
         }
       }
     },
     {
       "name": "queryExpiring",
-      "description": "查车辆的到期提醒：保险到期、年检到期、保养超期/临期。用户问「有什么要到期的」「保险什么时候到期」「年检还有多久」时用。只读。",
+      "description": "保险/年检/保养到期提醒。保险与年检到期日默认为空，用户没填过就查不到——要引导补填。只读。",
       "_meta": {
         "ui": {
           "pagePath": "pages/maintain-all/index"
@@ -750,7 +739,7 @@
     },
     {
       "name": "queryCarDetail",
-      "description": "查某一辆车的基础信息：类型、当前里程、购车日期与服役天数、保养项数与待处理数、今年支出。用户问「我那辆车什么情况」「跑了多少公里了」时用。只读。",
+      "description": "单车档案：类型、里程、服役天数、保养项数、今年支出。多车必须指定车名。只读。",
       "_meta": {
         "ui": {
           "pagePath": "pages/vehicle-detail/index"
@@ -805,7 +794,7 @@
     },
     {
       "name": "queryFaq",
-      "description": "常见问题：数据备份与换手机、删错了怎么恢复、支出分类怎么改、记错了怎么改、保养周期怎么设、每公里成本与油耗怎么算。用户问「怎么用」类问题时用。只读。",
+      "description": "常见问题（备份/恢复/改分类/记错了）。按关键词匹配，命不中会列出全部主题。只读。",
       "_meta": {
         "ui": {
           "pagePath": "pages/faq/index"
