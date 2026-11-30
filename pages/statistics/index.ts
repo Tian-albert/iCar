@@ -24,7 +24,7 @@ import { formatDate } from '../../utils/date';
 import { safeBack } from '../../utils/safe-back';
 import { buildShareMessage, buildTimelineMessage, enableShareMenu } from '../../utils/share';
 
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
 
 /**
  * 分享选项：风格 × 模式共六种。
@@ -121,11 +121,11 @@ Page({
     }
 
     // 车名兜底：id 万一在中转时丢了，load 里靠它反查（否则只能 safeBack）
-    (this as any)._carNameHint = q.carName ? decodeURIComponent(q.carName) : '';
+    (this as any)._carNameHint = q.carName ? safeDecode(q.carName) : '';
 
     this.setData({
       // handoff 的 query 由开发者 encode，平台不会自动 decode，这里必须自己解
-      carId: q.id ? decodeURIComponent(q.id) : '',
+      carId: q.id ? safeDecode(q.id) : '',
       rangeType,
       // date picker 上限：不能选未来
       today: formatDate(now.getTime()),

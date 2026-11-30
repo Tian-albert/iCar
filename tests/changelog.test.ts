@@ -27,8 +27,9 @@ function createMemoryStorage(): StorageLike {
 }
 
 describe('changelog 数据', () => {
-  it('最新版本在数组最前，且至少包含当前版本 v1.2.1', () => {
-    expect(CHANGELOG[0].ver).toBe('v1.2.1');
+  it('最新版本在数组最前，且至少包含上一版 v1.2.1', () => {
+    expect(CHANGELOG[0].ver).toBe('v1.2.2');
+    expect(CHANGELOG.some(v => v.ver === 'v1.2.1')).toBe(true);
     expect(CHANGELOG.some(v => v.ver === 'v1.2.0')).toBe(true);
   });
 

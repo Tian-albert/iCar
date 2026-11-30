@@ -10,7 +10,7 @@ import { displayIcon, isImageIcon } from '../../utils/icons';
 import { formatDateTime, formatDate, serviceDaysSince } from '../../utils/date';
 import { FuelConsumption, RefuelLog } from '../../types/models';
 import { safeBack } from '../../utils/safe-back';
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
 
 /** 详情页最多展示的加油/充电记录条数（其余进「查看全部」） */
 const RECENT_RECORD_LIMIT = 3;
@@ -119,7 +119,7 @@ Page({
 
     this.setData({
       // handoff 的 query 由开发者 encode，平台不会自动 decode，这里必须自己解
-      carId: q.id ? decodeURIComponent(q.id) : '',
+      carId: q.id ? safeDecode(q.id) : '',
       // 概览页跳转时带 section，进入后滚动到对应区块
       targetSection: q.section || '',
       agentTip,

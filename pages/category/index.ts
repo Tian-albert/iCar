@@ -11,8 +11,8 @@ import { listCars } from '../../services/car.service';
 import { listCategories, listCosts } from '../../services/cost.service';
 import { listRefuels } from '../../services/refuel.service';
 import { applyPageSkin } from '../../utils/skin';
-import { resolveAgentParams } from '../../utils/agent-handoff';
-import { formatDate } from '../../utils/date';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
+import { formatDate, parsePageRange, inRange } from '../../utils/date';
 
 /** 明细页首屏条数；「全部」页也是每屏 10 条（分类明细通常笔数不多，10 条一屏正好） */
 const PAGE_SIZE = 10;
@@ -94,7 +94,7 @@ Page({
     // 区间与分类都要留着：load 时要用
     (this as any)._q = q;
     this.setData({
-      categoryName: q.cat ? decodeURIComponent(q.cat) : '',
+      categoryName: q.cat ? safeDecode(q.cat) : '',
       fromAgent
     });
     this.load();
@@ -124,8 +124,8 @@ Page({
        * carId 为空，统计页会 safeBack，用户看到的就是「跳回来 / 一片空白」。
        */
       const carsAll = listCars(storage);
-      const nameHint = q.carName ? decodeURIComponent(q.carName) : '';
-      let carId = q.id ? decodeURIComponent(q.id) : '';
+      const nameHint = q.carName ? safeDecode(q.carName) : '';
+      let carId = q.id ? safeDecode(q.id) : '';
       if (!carId && nameHint) {
         const hit =
           carsAll.find(c => c.name === nameHint) ||
@@ -160,23 +160,13 @@ Page({
       return;
     }
 
-    // 区间：start/end 优先，其次按 rangeType 推
-    let start = q.start ? new Date(q.start).getTime() : 0;
-    let end = q.end ? new Date(q.end).setHours(23, 59, 59, 999) : 0;
-    if (!start) {
-      if (q.rangeType === 'month') {
-        const y = Number(q.year) || new Date().getFullYear();
-        const m = Number(q.month) || new Date().getMonth() + 1;
-        start = new Date(y, m - 1, 1).getTime();
-        end = new Date(y, m, 0).setHours(23, 59, 59, 999);
-      } else {
-        const y = Number(q.year) || new Date().getFullYear();
-        start = new Date(y, 0, 1).getTime();
-        end = new Date(y, 11, 31).setHours(23, 59, 59, 999);
-      }
-    }
+    // 区间：统一走 parsePageRange（原来这里漏判 rangeType=all，
+    // 导致「全部时间」实际只算今年，金额与 AI 回答对不上）
+    const range = parsePageRange(q);
+    const start = range.start;
+    const end = range.end;
 
-    const allCosts = listCosts(storage).filter(c => !c.deleted && c.costDate >= start && c.costDate <= end);
+    const allCosts = listCosts(storage).filter(c => !c.deleted && inRange(c.costDate, start, end));
     const hits = allCosts.filter(c => c.categorySourceId === cat.sourceId);
     const total = hits.reduce((s, c) => s + c.amount, 0);
     const allTotal = allCosts.reduce((s, c) => s + c.amount, 0);

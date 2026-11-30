@@ -54,3 +54,60 @@ export function monthLabelWithYear(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}/${d.getMonth() + 1}`;
 }
+
+/** 区间解析结果：start/end 为 0 表示「不限」（全部时间） */
+export interface PageRange {
+  start: number;
+  end: number;
+  /** 给用户看的区间文案 */
+  label: string;
+}
+
+/**
+ * 页面侧区间解析（records / category / category-all 共用）。
+ *
+ * 三处原来各写一份，`rangeType=all` 都漏判 → 落进「今年 1/1–12/31」分支，
+ * 于是「全部时间」实际只算今年，金额与 AI 回答对不上。这里统一收口。
+ *
+ * 优先级：`start`/`end`（具体日期）> `rangeType`。
+ * `end` 一律扩到当天 23:59:59——只取 0 点会漏掉月末最后一天。
+ */
+export function parsePageRange(q: Record<string, string>, now = Date.now()): PageRange {
+  const dayEnd = (ts: number) => new Date(ts).setHours(23, 59, 59, 999);
+  const cur = new Date(now);
+  const y = Number(q.year) || cur.getFullYear();
+  const m = Math.min(12, Math.max(1, Number(q.month) || cur.getMonth() + 1));
+
+  // ① 具体起止日期
+  const s = q.start ? new Date(q.start).getTime() : NaN;
+  const e = q.end ? new Date(q.end).getTime() : NaN;
+  if (!isNaN(s) && !isNaN(e)) {
+    const start = Math.min(s, e);
+    const end = dayEnd(Math.max(s, e));
+    return { start, end, label: `${formatDate(start).slice(5)} ~ ${formatDate(end).slice(5)}` };
+  }
+
+  // ② 全部时间：不过滤
+  if (q.rangeType === 'all') {
+    return { start: 0, end: 0, label: '全部时间' };
+  }
+
+  // ③ 月
+  if (q.rangeType === 'month') {
+    const start = new Date(y, m - 1, 1).getTime();
+    const end = dayEnd(new Date(y, m, 0).getTime());
+    return { start, end, label: `${y} 年 ${m} 月` };
+  }
+
+  // ④ 年（含 rangeType 缺失时的默认）
+  const start = new Date(y, 0, 1).getTime();
+  const end = dayEnd(new Date(y, 11, 31).getTime());
+  return { start, end, label: `${y} 年度` };
+}
+
+/** 判断时间戳是否落在区间内（start/end 为 0 表示不限） */
+export function inRange(ts: number, start: number, end: number): boolean {
+  if (start && ts < start) return false;
+  if (end && ts > end) return false;
+  return true;
+}

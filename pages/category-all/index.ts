@@ -9,7 +9,8 @@ import { getStorage } from '../../store/index';
 import { listCars } from '../../services/car.service';
 import { listCategories, listCosts } from '../../services/cost.service';
 import { applyPageSkin } from '../../utils/skin';
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
+import { parsePageRange, inRange } from '../../utils/date';
 
 /** 每次加载条数 */
 const PAGE_SIZE = 10;
@@ -48,13 +49,20 @@ Page({
     applyPageSkin(this);
     const { params: q } = resolveAgentParams(this, options);
     (this as any)._q = q;
-    this.setData({ categoryName: q.cat ? decodeURIComponent(q.cat) : '' });
+    this.setData({ categoryName: q.cat ? safeDecode(q.cat) : '' });
     this.load();
   },
 
   onShow() {
-    // 从详情页返回时数据可能变了，重新读（保持已加载条数）
-    if ((this as any)._all) this.render();
+    /**
+     * 从别的页面返回时数据可能变了（编辑/删除了一条记录），要**真正重读**。
+     *
+     * 原来只 `render()` 复用 `_all` 缓存，列表与合计仍是旧值——
+     * 用户删完记录回来发现还在，会以为没删掉。
+     * `load()` 内部会按 `_shown` 保留已加载条数（见下方 load 末尾）。
+     */
+    if ((this as any)._loadedOnce) this.load();
+    (this as any)._loadedOnce = true;
   },
 
   /** 触底加载下一批 */
@@ -81,24 +89,13 @@ Page({
 
     const cars = listCars(storage);
 
-    // 区间：start/end 优先，其次按 rangeType 推（与分类明细页同口径）
-    let start = q.start ? new Date(q.start).getTime() : 0;
-    let end = q.end ? new Date(q.end).setHours(23, 59, 59, 999) : 0;
-    if (!start) {
-      if (q.rangeType === 'month') {
-        const y = Number(q.year) || new Date().getFullYear();
-        const m = Number(q.month) || new Date().getMonth() + 1;
-        start = new Date(y, m - 1, 1).getTime();
-        end = new Date(y, m, 0).setHours(23, 59, 59, 999);
-      } else {
-        const y = Number(q.year) || new Date().getFullYear();
-        start = new Date(y, 0, 1).getTime();
-        end = new Date(y, 11, 31).setHours(23, 59, 59, 999);
-      }
-    }
+    // 区间：与分类明细页共用 parsePageRange（含 rangeType=all 的正确处理）
+    const range = parsePageRange(q);
+    const start = range.start;
+    const end = range.end;
 
     // 单车（从车辆详情进来时带 id）
-    const carId = q.id ? decodeURIComponent(q.id) : '';
+    const carId = q.id ? safeDecode(q.id) : '';
 
     const hits = listCosts(storage)
       .filter(c => !c.deleted && c.costDate >= start && c.costDate <= end)
@@ -132,20 +129,19 @@ Page({
     }
 
     (this as any)._all = all;
-    (this as any)._shown = Math.min(PAGE_SIZE, all.length);
-
-    const rangeText =
-      q.start && q.end
-        ? `${q.start.slice(5)} ~ ${q.end.slice(5)}`
-        : q.rangeType === 'month'
-          ? `${Number(q.year) || new Date().getFullYear()} 年 ${Number(q.month) || new Date().getMonth() + 1} 月`
-          : q.rangeType === 'all'
-            ? '全部时间'
-            : `${Number(q.year) || new Date().getFullYear()} 年度`;
+    /**
+     * 保留已加载条数：`onShow` 重读数据时不能把用户滚了几屏的列表缩回 10 条。
+     * 首次进入（`_shown` 未定义）才取 PAGE_SIZE。
+     */
+    const prevShown = Number((this as any)._shown) || 0;
+    (this as any)._shown = Math.min(
+      Math.max(prevShown, PAGE_SIZE),
+      all.length
+    );
 
     this.setData({
       categoryName: cat.name,
-      rangeText,
+      rangeText: range.label,
       totalText: `¥${total.toFixed(2)}`,
       totalCount: hits.length,
       hasData: hits.length > 0
@@ -157,15 +153,16 @@ Page({
   render() {
     const all: TxRow[] = (this as any)._all || [];
     const shown: number = (this as any)._shown || 0;
-    // 分组标题只在「该月第一条可见」时显示，否则上拉后会重复
-    const items = all.slice(0, shown).map((row, i) => {
-      if (!row.monthLabel) return row;
-      const prev = i > 0 ? all[i - 1].monthLabel : '';
-      // 上一条属于同一个月（prev 为空说明同月）→ 不重复显示
-      return i === 0 || prev ? row : { ...row, monthLabel: '' };
-    });
+    /**
+     * 直接切片即可：`monthLabel` 在 `load()` 里已经按「与上一条是否同月」算好了，
+     * 只有每月第一条才带值。
+     *
+     * 原来这里又加了一层「上一条 monthLabel 为空就清空」的判断——而月首条的
+     * 上一条恰好 monthLabel 为空（同月），于是除第一条外**所有**月份标题都被清掉，
+     * 跨月长列表完全没有分隔。
+     */
     this.setData({
-      items,
+      items: all.slice(0, shown),
       hasMore: shown < all.length,
       allLoaded: shown >= all.length && all.length > 0
     });

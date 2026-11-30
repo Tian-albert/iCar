@@ -275,6 +275,30 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
   // ---- 里程：没给就沿用车辆当前里程，并在回复里说明 ----
   const mileageIn = num(args.mileage);
   const carMileage = Number(car.mileages) || 0;
+
+  /**
+   * 里程上限：家用车跑到 200 万公里已是极限。
+   *
+   * 之前只挡了「<= 0」，一次误传 1e9 会经 `syncCarMileage` 的 Math.max
+   * **永久写回车辆当前里程**，此后油耗区间与保养剩余量全部失真。
+   */
+  const MAX_MILEAGE = 2000000;
+  if (isFinite(mileageIn) && mileageIn > MAX_MILEAGE) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text:
+            `里程 ${mileageIn} km 超出合理范围（上限 200 万公里），大概率是口误或多打了几位。` +
+            `请向用户确认仪表盘读数后再记——里程错了油耗和保养剩余量都会跟着错。`
+        }
+      ],
+      handoff: askHandoff
+    };
+  }
+  // 里程比当前记录还小属于「补录历史记录」，是正常场景，不拦截
+
   const useCarMileage = !isFinite(mileageIn) || mileageIn <= 0;
   const makeMileages = useCarMileage ? carMileage : mileageIn;
   if (makeMileages <= 0) {

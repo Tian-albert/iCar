@@ -74,8 +74,14 @@ export function seedDemoDataIfNeeded(storage: StorageAdapter, envVersion: string
   // 迁移未完成时不写（此时各表 schema 可能还是旧格式）
   if (!meta.schemaVersion) return false;
 
-  // 自愈：同名车辆会导致「查无此车 / 对应多辆车」，启动时先合并一次
-  dedupeCarsByName(storage);
+  /**
+   * 自愈：同名车辆会导致「查无此车 / 对应多辆车」，合并一次。
+   *
+   * **只在「演示数据上下文」里执行**——用户自己建了两辆同名的车（比如两台
+   * 「五菱宏光」）是合法数据，静默合并会删掉一辆，属于不可接受的数据损失。
+   * 判定依据：这份库确实注入过演示数据（`demoSeededAt` 有值）。
+   */
+  if (meta.demoSeededAt) dedupeCarsByName(storage);
 
   /**
    * 闸 4：演示数据版本变了 → 清掉上一版演示数据，重新注入。
@@ -148,13 +154,21 @@ function dedupeCarsByName(storage: StorageAdapter): void {
     byName.set(key, arr);
   }
 
+  /**
+   * 有 `carSourceId` 字段的表。
+   *
+   * 注意用真实表名：曾经写成 `'refuels'` / `'repairs'`（不存在的表），
+   * 导致改挂时静默跳过，维修记录变孤儿、旧加油记录重复计入。
+   * `fuelConsumptions` 必须在内，否则合并后油耗区间仍挂在已删车上。
+   */
   const TABLES_WITH_CAR = [
     'costs',
     'fuelRecords',
+    'fuelConsumptions',
     'maintains',
     'maintainHandles',
     'maintainLogs',
-    'repairs'
+    'repairRecords'
   ] as const;
 
   for (const [, group] of byName) {
@@ -177,15 +191,22 @@ function dedupeCarsByName(storage: StorageAdapter): void {
   }
 }
 
-/** 演示数据涉及的数据表 */
+/**
+ * 演示数据涉及的数据表。
+ *
+ * 必须用**真实表名**——曾经写成 `'refuels'` / `'repairs'`（库里根本没有这两张表），
+ * 于是版本迁移时旧演示加油/维修记录删不掉，变成孤儿并和新数据重复计入统计。
+ * `tests/demo-seed-safety.test.ts` 里有守卫，会校验这里的每个表名都真实存在。
+ */
 const DEMO_TABLES = [
   'cars',
   'costs',
-  'refuels',
+  'fuelRecords',
+  'fuelConsumptions',
   'maintains',
   'maintainHandles',
   'maintainLogs',
-  'repairs'
+  'repairRecords'
 ] as const;
 
 /**

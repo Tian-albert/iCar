@@ -28,7 +28,11 @@ async function addCost(args = {}) {
         payload: { question: 'need-amount', carName: (args.carName || '').trim() }
     });
     const raw = args.amount;
-    const amount = typeof raw === 'string' ? Number(raw) : raw;
+    const rawAmount = typeof raw === 'string' ? Number(raw) : raw;
+    // round2 后仍要 > 0：0.001 这种极小值会被归零，不能落一条 ¥0.00 的记录
+    const amount = typeof rawAmount === 'number' && isFinite(rawAmount)
+        ? Math.round(rawAmount * 100) / 100
+        : rawAmount;
     if (typeof amount !== 'number' || !isFinite(amount) || amount <= 0) {
         return {
             isError: true,

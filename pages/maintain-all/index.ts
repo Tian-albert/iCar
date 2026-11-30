@@ -7,7 +7,7 @@ import { listCars } from '../../services/car.service';
 import { formatCycle, getMaintainProgressBatch, MaintainProgressItem } from '../../services/maintain-record.service';
 import { formatRemainText, isRemainOverdue } from '../../domain/maintain.service';
 import { applyPageSkin } from '../../utils/skin';
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
 
 interface ItemView {
   key: string;
@@ -52,11 +52,11 @@ Page({
     applyPageSkin(this);
     // 三层兜底：URL → handoff.query → handoff.payload
     const { params: q } = resolveAgentParams(this, options);
-    (this as any)._focusName = q.name ? decodeURIComponent(q.name) : '';
-    (this as any)._focusCar = q.id ? decodeURIComponent(q.id) : '';
+    (this as any)._focusName = q.name ? safeDecode(q.name) : '';
+    (this as any)._focusCar = q.id ? safeDecode(q.id) : '';
     // 多车对比：focusCars=id1,id2,id3
     (this as any)._focusCars = q.focusCars
-      ? decodeURIComponent(q.focusCars)
+      ? safeDecode(q.focusCars)
           .split(',')
           .map(s => s.trim())
           .filter(Boolean)

@@ -54,7 +54,7 @@
     </view>
     <view hover-class="hover-dim" class="row" bindtap="onOpenAbout">
       <view class="row-label">关于</view>
-      <view class="row-value">v1.2.1</view>
+      <view class="row-value">v1.2.2</view>
       <view class="row-arrow">›</view>
     </view>
   </view>

@@ -52,7 +52,7 @@
 .metric-col {
   flex: 1;
   text-align: center;
-  border-right: 1rpx solid var(--color-line);
+  border-right: 1rpx solid var(--color-divider);
 }
 .metric-col:last-child {
   border-right: none;
@@ -300,7 +300,7 @@
   display: flex;
   align-items: center;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid var(--color-line);
+  border-bottom: 1rpx solid var(--color-divider);
 }
 .car-row:last-child {
   border-bottom: none;

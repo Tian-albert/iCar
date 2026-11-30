@@ -65,7 +65,9 @@ describe('分类全部明细页：分页每屏 10 条', () => {
 
   it('PAGE_SIZE 是 10，首屏只渲染 10 条', () => {
     expect(ts).toContain('const PAGE_SIZE = 10');
-    expect(ts).toContain('_shown = Math.min(PAGE_SIZE');
+    // onShow 重读数据时保留已加载条数：下限是 PAGE_SIZE，上限是总数
+    expect(ts).toMatch(/_shown = Math\.min\(/);
+    expect(ts).toContain('Math.max(prevShown, PAGE_SIZE)');
   });
 
   it('触底每次追加 10 条，不是一次全加载', () => {

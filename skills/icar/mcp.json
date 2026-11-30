@@ -23,11 +23,6 @@
           },
           "linkText": {
             "type": "string"
-          },
-          "pagePath": {
-            "type": "string",
-            "format": "page-link",
-            "x-link-text-field": "linkText"
           }
         }
       }
@@ -392,7 +387,7 @@
       "description": "记录一次保养并重置该项的周期。必须先知道**哪辆车**与**哪一项保养**（如机油机滤）：保养项不存在时不要凭空创建，引导用户到「保养项管理」添加。金额选填，传了会同时记一笔保养支出。",
       "_meta": {
         "ui": {
-          "pagePath": "pages/records/index"
+          "pagePath": "pages/vehicle-detail/index"
         }
       },
       "inputSchema": {

@@ -6,8 +6,8 @@ import { listRepairs, removeRepair } from '../../services/repair.service';
 import { listCosts, listCategories, removeCost } from '../../services/cost.service';
 import { displayIcon, isImageIcon } from '../../utils/icons';
 import { getCar, listCars } from '../../services/car.service';
-import { formatDateTime, formatDate } from '../../utils/date';
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { formatDateTime, formatDate, parsePageRange, inRange } from '../../utils/date';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
 import { Cost, FuelConsumption, RefuelLog } from '../../types/models';
 
 type TabKey = 'all' | 'fuel' | 'maintain' | 'repair' | 'cost';
@@ -78,7 +78,7 @@ Page({
      */
     if (q.ask === '1') {
       // 用户已经说了是哪辆车（车名匹配上了）→ 直接进记账页
-      const askedCar = q.carId ? decodeURIComponent(q.carId) : '';
+      const askedCar = q.carId ? safeDecode(q.carId) : '';
       if (askedCar) {
         const tab = q.tab && ['cost', 'fuel', 'maintain'].includes(q.tab) ? q.tab : 'cost';
         wx.redirectTo({ url: `/pages/entry/index?carId=${askedCar}&tab=${tab}` });
@@ -89,7 +89,7 @@ Page({
     }
     if (q.go === 'maintain-manage' && q.id) {
       // handoff 的 query 由接口 encode，平台不解码，这里先解再转
-      wx.redirectTo({ url: `/pages/maintain-manage/index?id=${decodeURIComponent(q.id)}` });
+      wx.redirectTo({ url: `/pages/maintain-manage/index?id=${safeDecode(q.id)}` });
       return;
     }
 
@@ -101,10 +101,10 @@ Page({
      * 之前这里只认 id 和 tab，AI 接力带过来的筛选条件全被丢掉，
      * 用户点进去看到的是默认列表——「调出来一个空白页面」就是这么来的。
      */
-    const carName = q.carName ? decodeURIComponent(q.carName) : '';
+    const carName = q.carName ? safeDecode(q.carName) : '';
     // 必须解码：接力带的 id 是 encodeURIComponent 过的（含冒号），
     // 不解码就查不到车，整个列表变成空态——这正是「落进去空白」的成因之一
-    let carId = q.id ? decodeURIComponent(q.id) : '';
+    let carId = q.id ? safeDecode(q.id) : '';
     if (!carId && carName) {
       // 宽松匹配：接力传的是用户看到的车名，可能与库里差一个空格
       const hit = listCars(storage).find(
@@ -113,35 +113,19 @@ Page({
       carId = hit ? hit.sourceId : '';
     }
 
-    const category = q.category ? decodeURIComponent(q.category) : '';
+    const category = q.category ? safeDecode(q.category) : '';
 
-    /**
-     * 区间兼容两种写法：
-     *   start/end（新）  —— 接口已经把「上个月」换算成具体日期
-     *   rangeType+年月（旧）—— 早期接口只传这个，不兼容就变成「等于没筛」
-     * end 一定要扩到当天 23:59，否则「上个月最后一天」的记录会被漏掉。
-     */
-    const dayEnd = (ts: number) => new Date(ts).setHours(23, 59, 59, 999);
-    let start = q.start ? new Date(q.start).getTime() : 0;
-    let end = q.end ? dayEnd(new Date(q.end).getTime()) : 0;
+    // 区间统一走 parsePageRange（兼容 start/end 与 rangeType+年月两种写法，
+    // 且正确区分「全部时间」——原来这里漏判 all，会静默变成不过滤）
+    const range = parsePageRange(q);
+    const start = range.start;
+    const end = range.end;
 
-    if (!start) {
-      if (q.rangeType === 'month') {
-        const y = Number(q.year) || new Date().getFullYear();
-        const m = Number(q.month) || new Date().getMonth() + 1;
-        start = new Date(y, m - 1, 1).getTime();
-        end = dayEnd(new Date(y, m, 0).getTime());
-      } else if (q.rangeType === 'year') {
-        const y = Number(q.year) || new Date().getFullYear();
-        start = new Date(y, 0, 1).getTime();
-        end = dayEnd(new Date(y, 11, 31).getTime());
-      }
-    }
     (this as any)._filter = { start, end, categories: category ? [category] : [] };
     // 拆成两段存：类别只对「支出」Tab 生效，切到加油时筛选条不该还写着类别。
     // 不含车名——车名已经在页头显示，重复一次会把筛选条挤满
     (this as any)._filterCat = category;
-    (this as any)._filterRangeText = q.start && q.end ? `${q.start.slice(5)} ~ ${q.end.slice(5)}` : '';
+    (this as any)._filterRangeText = q.start && q.end ? range.label : '';
     // 刚记完一笔：进页面后滚到最新一条（列表按时间倒序，最新在最上）
     (this as any)._scrollNew = q.new === '1';
 
@@ -522,7 +506,15 @@ Page({
   },
 
   onResetFilter() {
-    this.setData({ pickCategory: '', pickTime: '', pickStart: '', pickEnd: '' });
+    // 类别是多选（pickCategories 数组），且 chips 的选中态在 categoryOptions 里——
+    // 原来写的是不存在的 pickCategory，点了「重置」没有任何反应
+    this.setData({
+      pickCategories: [],
+      categoryOptions: this.data.categoryOptions.map(o => ({ ...o, on: false })),
+      pickTime: '',
+      pickStart: '',
+      pickEnd: ''
+    });
   },
 });
 

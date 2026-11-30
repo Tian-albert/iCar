@@ -683,7 +683,10 @@ describe('页面接力（handoff）——评测「页面有效性」依赖它', 
     // （落 vehicle-detail 会被判「没承接记录诉求」，第三轮 20 条关联性差都栽在这）
     expect(pathOf('addCost')).toBe('pages/records/index');
     expect(pathOf('addRefuel')).toBe('pages/records/index');
-    expect(pathOf('addMaintain')).toBe('pages/records/index');
+    // 例外：记保养要看的是「这一项重置后还剩多少」，保养进度区块在车辆详情页。
+    // 落记录页只会看到一堆流水，看不到剩余量（mcp 声明曾与 handoff 不一致，
+    // 平台按声明打开记录页，section=maintain 被丢弃）。
+    expect(pathOf('addMaintain')).toBe('pages/vehicle-detail/index');
   });
 
   it('每个接口的返回值都带 handoff，且 payload 有效', async () => {

@@ -14,6 +14,7 @@ import {
   insert,
   readCars,
   readCategories,
+  readCosts,
   listCarNames,
   readHandles,
   readLogs,
@@ -165,11 +166,50 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
   insert<MaintainLog>('maintainLogs', log);
 
   // 选填金额 → 保养类支出（与主包同一套关联字段）
-  const amount = Number(args.amount);
+  const rawAmount = Number(args.amount);
   let amountSaved = 0;
-  if (isFinite(amount) && amount > 0) {
+  if (isFinite(rawAmount) && rawAmount > 0) {
+    /**
+     * 金额守卫与 addCost 对齐：
+     *   - 上限 10 万（单次保养上万基本是口误）
+     *   - round2 后仍 > 0（0.001 这种极小值会被归零，不能落一条 ¥0.00 的记录）
+     */
+    if (rawAmount > 100000) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `金额 ${rawAmount} 元超出合理范围（单次保养上限 10 万元），大概率是口误或多打了一位数。请确认后再记。`
+          }
+        ],
+        handoff: () => ({
+          query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
+          payload: { carId: car.sourceId, carName: car.name, question: 'amount-too-large' }
+        })
+      };
+    }
+    const amount = Math.round(rawAmount * 100) / 100;
     const category = readCategories().find(c => c.presetType === 'maintain' && !c.deleted);
-    if (category) {
+    if (!category) {
+      // 预设保养类别被用户删掉时不能静默丢金额——用户说了「花了 480」，账上必须有一笔
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text:
+              `保养项「${target.name}」已记录，但**费用 ¥${amount.toFixed(2)} 没能入账**：` +
+              `缺少「保养」支出类别。请引导用户到「设置 → 支出分类管理」补一个保养类别，再用 addCost 补记这笔费用。`
+          }
+        ],
+        handoff: () => ({
+          query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
+          payload: { carId: car.sourceId, carName: car.name, question: 'no-maintain-category' }
+        })
+      };
+    }
+    if (amount > 0) {
       const cost: Cost = {
         sourceId: genId('costs'),
         sourcePlatform: 'mp',
@@ -190,6 +230,45 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
       update<MaintainHandle>('maintainHandles', handle);
       amountSaved = amount;
     }
+  }
+
+  /**
+   * 回读校验：写了四张表（maintainHandles / maintainLogs / costs / cars），
+   * 任一步失败都要让用户知道，不能谎称「已记录」——周期和账目都会错。
+   */
+  const readBackHandle = readHandles().find(h => h.sourceId === handle.sourceId);
+  const readBackLog = readLogs().find(l => l.sourceId === log.sourceId);
+  if (!readBackHandle || !readBackLog) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: `写入本地存储失败（回读不到刚记的保养）。请提示用户重试，或到「保养」页手动补记。`
+        }
+      ],
+      handoff: () => ({
+        query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
+        payload: { carId: car.sourceId, carName: car.name, question: 'write-failed' }
+      })
+    };
+  }
+  if (amountSaved > 0 && !readCosts().some(c => c.sourceId === handle.costSourceId)) {
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text:
+            `保养「${target.name}」已记录，但费用 ¥${amountSaved.toFixed(2)} 回读不到（可能写入失败）。` +
+            `请提示用户到「记录」页核对，必要时用 addCost 补记。`
+        }
+      ],
+      handoff: () => ({
+        query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
+        payload: { carId: car.sourceId, carName: car.name, question: 'cost-write-failed' }
+      })
+    };
   }
 
   // 回写车辆里程：保养通常发生在当前里程，里程涨了要同步，否则剩余量偏小

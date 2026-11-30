@@ -19,6 +19,30 @@ function nonEmpty(v: unknown): boolean {
   return v !== undefined && v !== null && `${v}` !== '';
 }
 
+/**
+ * 安全解码：**已经解码过的字符串再解一次不会出错**。
+ *
+ * 为什么需要它：三层来源的解码状态不一致——
+ *   - `parseQueryString` 已经 decode 过
+ *   - `paramsFromPayload` 拿的是原始值（未 decode）
+ *   - `options`（URL）平台已 decode
+ * 页面如果统一再 `decodeURIComponent(q.xxx)`，遇到车名含 `%`（如「100%纯电」）
+ * 就会抛 `URIError`，`onLoad` 中断 → **整页白屏**。
+ *
+ * 规则：只有当字符串里存在**合法的** `%XX` 转义时才解码；否则原样返回。
+ */
+export function safeDecode(v: string | undefined): string {
+  if (!v) return '';
+  // 没有 % 就一定没编码过，直接返回（最常见路径，也最快）
+  if (v.indexOf('%') < 0) return v;
+  try {
+    return decodeURIComponent(v);
+  } catch (e) {
+    // 含 % 但不是合法转义（如「100%纯电」）→ 说明本来就是明文，原样返回
+    return v;
+  }
+}
+
 /** 'a=1&b=2' → { a:'1', b:'2' }；解码失败时保留原值，不抛错 */
 export function parseQueryString(query?: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -29,11 +53,7 @@ export function parseQueryString(query?: string): Record<string, string> {
     const k = idx >= 0 ? pair.slice(0, idx) : pair;
     if (!k) continue;
     const raw = idx >= 0 ? pair.slice(idx + 1) : '';
-    try {
-      out[decodeURIComponent(k)] = decodeURIComponent(raw);
-    } catch (e) {
-      out[k] = raw;
-    }
+    out[safeDecode(k)] = safeDecode(raw);
   }
   return out;
 }

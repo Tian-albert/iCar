@@ -72,7 +72,8 @@ describe('写操作落点分流（mcp 一个接口只能声明一个 landing 页
     expect(ts).toContain('_scrollNew');
     expect(ts).toContain('pageScrollTo');
     // 接力带的 id 是编码过的，必须解码，否则查不到车、列表空态
-    expect(ts).toContain('decodeURIComponent(q.id)');
+    // 统一走 safeDecode：三层来源解码状态不一致，裸 decode 遇到含 % 的车名会抛错白屏
+    expect(ts).toContain('safeDecode(q.id)');
   });
 });
 
@@ -262,9 +263,11 @@ describe('记录页参数兼容（「小鹏 P7 上个月支出」要落在支出
     // 早期接口只传 type=cost，不兼容就会落到「加油」
     expect(ts).toContain("q.tab || q.type");
     // 区间兼容 rangeType+年月
-    expect(ts).toContain("q.rangeType === 'month'");
-    // 只取 0 点会漏掉最后一天的记录
-    expect(ts).toContain('setHours(23, 59, 59, 999)');
+    // 区间解析统一收口到 parsePageRange（三处复制粘贴曾同时漏判 rangeType=all）
+    expect(ts).toContain('parsePageRange(q)');
+    // end 必须扩到当天 23:59，否则会漏掉月末最后一天
+    const dateUtil = read('utils/date.ts');
+    expect(dateUtil).toContain('setHours(23, 59, 59, 999)');
   });
 });
 

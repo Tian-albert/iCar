@@ -115,17 +115,32 @@ const MIGRATIONS: Array<(adapter: StorageAdapter) => void> = [
 
 /** 启动时执行全部待迁移版本；返回迁移到的目标版本号 */
 export function runMigrations(adapter: StorageAdapter): number {
-  const meta = adapter.getMeta<{ schemaVersion?: number }>();
+  const meta = adapter.getMeta<{ schemaVersion?: number; schemaDowngraded?: boolean }>();
   const raw = meta.schemaVersion;
   // 旧数据没有这个字段时按 v1；但 0 / 负数 / 非整数会让下面的索引变成 -1 或小数，
   // MIGRATIONS 取到 undefined 后调用会抛 TypeError，直接卡住启动。
   let current =
     typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+
+  /**
+   * 降级安装（用户装回旧版本）时，库里可能留着**更高**的 schemaVersion。
+   *
+   * 原来直接把它原样写回，于是 `current > LATEST`，`for` 循环一次都不跑，
+   * 之后**所有新迁移永久跳过**——数据结构再也升不上去。
+   * 这里夹到上限，并记一个标记，便于排查「为什么这库的版本号看起来退回去了」。
+   */
+  const downgraded = current > LATEST_SCHEMA_VERSION;
+  if (downgraded) current = LATEST_SCHEMA_VERSION;
+
   for (let i = current - 1; i < MIGRATIONS.length; i++) {
     MIGRATIONS[i](adapter);
     current = i + 2; // 版本号从 1 起，迁移函数索引 0 对应 v1->v1.1
   }
-  adapter.setMeta({ ...meta, schemaVersion: current });
+  adapter.setMeta({
+    ...meta,
+    schemaVersion: current,
+    ...(downgraded ? { schemaDowngraded: true } : {})
+  });
   return current;
 }
 

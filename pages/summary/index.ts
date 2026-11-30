@@ -16,7 +16,7 @@ import { StatsRange, TrendGranularity, TrendPoint } from '../../domain/stats.ser
 import { Cost, FuelConsumption, RefuelLog } from '../../types/models';
 import { formatCompact } from '../../utils/num-format';
 import { applyPageSkin } from '../../utils/skin';
-import { resolveAgentParams } from '../../utils/agent-handoff';
+import { resolveAgentParams, safeDecode } from '../../utils/agent-handoff';
 import { DonutSegment } from '../../utils/chart-render';
 
 interface BarView {
@@ -126,7 +126,7 @@ Page({
      * 车 id 有两个来源：URL 的 `id`，以及 handoff payload 的 `carId`
      * （query 未必被平台拼到 URL 上，只认 payload 就能兜住）。
      */
-    const singleId = (q.id || q.carId) ? decodeURIComponent(q.id || q.carId) : '';
+    const singleId = (q.id || q.carId) ? safeDecode(q.id || q.carId) : '';
     if (singleId) {
       const rType = q.rangeType || q.range || (q.start && q.end ? 'custom' : 'all');
       const parts = [
@@ -195,7 +195,7 @@ Page({
         years,
         fromAgent,
         // focus=category&cat=加油 → 定位到该分类；focus=energy → 定位到能耗卡
-        focusCat: q.cat ? decodeURIComponent(q.cat) : '',
+        focusCat: q.cat ? safeDecode(q.cat) : '',
         focusEnergy: q.focus === 'energy',
         // 首次进总览页提示「点 › 看某类明细」，用户关过一次就不再打扰
         showCatTip: (() => {
@@ -276,6 +276,13 @@ Page({
     const granularity: TrendGranularity = snap.trendGranularity;
     const bars = this.buildBars(snap.costTrend, granularity, range);
 
+    /**
+     * 区间内零支出时，`bars`/`axis` 都是空数组，图表区会留一片空白——
+     * 用户不知道是「没数据」还是「页面坏了」。`emptyChart` 之前只在 data 里
+     * 初始化为 false、全项目没有一处置真，等于这个空态从来没生效过。
+     */
+    const emptyChart = snap.costTrend.length === 0 || snap.expense.total === 0;
+
     // 分类环图：与统计页同一组件；比例条用 activeCat 联动高亮
     const donutSegments: DonutSegment[] = snap.categories.map(c => ({
       name: c.name,
@@ -301,6 +308,7 @@ Page({
       avgEvText: snap.energy.avgEvConsumption > 0 ? snap.energy.avgEvConsumption.toFixed(2) : '--',
       granularityLabel: GRANULARITY_LABEL[granularity],
       bars: bars.bars,
+      emptyChart,
       axis: bars.axis,
       activeBar: -1,
       activeBarText: '',
