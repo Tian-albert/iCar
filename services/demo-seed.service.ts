@@ -74,19 +74,41 @@ export function seedDemoDataIfNeeded(storage: StorageAdapter, envVersion: string
   // 迁移未完成时不写（此时各表 schema 可能还是旧格式）
   if (!meta.schemaVersion) return false;
 
-  // 闸 4：演示数据版本变了 → 清掉上一版演示数据，重新注入。
-  // 旧库里的车名/数量已经过时（评测环境每轮都往上追加车），不刷新就一直对不上。
+  // 自愈：同名车辆会导致「查无此车 / 对应多辆车」，启动时先合并一次
+  dedupeCarsByName(storage);
+
+  /**
+   * 闸 4：演示数据版本变了 → 清掉上一版演示数据，重新注入。
+   *
+   * 这里有两个必须守住的边界，踩过坑：
+   *   ① **只清理清单里记着的 id**。老版本（没有 demoDataIds）升级上来时清单是空的，
+   *      此时**绝不能**用「库里现有全部 id」当清单——那会把用户的真实车辆一起软删，
+   *      表现就是「明明有这辆车，AI 却说查无此车」。
+   *   ② 重新注入前必须先清干净，否则同名车会出现两份，
+   *      resolveCarStrict 判 ambiguous，同样报「查无此车 / 对应多辆车」。
+   *
+   * 因此：清单缺失（老版本升级）时**跳过清理直接重新注入**是危险的（会重复），
+   * 正确做法是「清单缺失就不刷新，只在清单完整时才做版本迁移」。
+   */
+  const hasManifest = !!(meta.demoDataIds && Object.keys(meta.demoDataIds).length);
   const stale = meta.demoSeededAt && meta.demoDataVersion !== DEMO_DATA_VERSION;
-  if (stale) {
+  if (stale && hasManifest) {
     clearDemoData(storage, meta.demoDataIds);
-    seedDemoData(storage);
+    const ids = seedDemoData(storage);
     storage.setMeta({
       ...meta,
       demoSeededAt: Date.now(),
       demoDataVersion: DEMO_DATA_VERSION,
-      demoDataIds: collectDemoIds(storage)
+      // 只记**这次种子造出来的 id**，不把用户的车算进来
+      demoDataIds: ids
     });
     return true;
+  }
+  if (stale && !hasManifest) {
+    // 老版本升级上来：没有清单就无法安全清理，宁可不动数据，只把版本号对齐，
+    // 避免每轮启动都重试（重试会导致同名车重复）
+    storage.setMeta({ ...meta, demoDataVersion: DEMO_DATA_VERSION });
+    return false;
   }
 
   // 闸 2：已有车辆说明是真实数据，不覆盖
@@ -94,15 +116,65 @@ export function seedDemoDataIfNeeded(storage: StorageAdapter, envVersion: string
   // 闸 3：注入过一次就不再来（用户删光演示数据 = 想要空库）
   if (meta.demoSeededAt) return false;
 
-  seedDemoData(storage);
+  const ids = seedDemoData(storage);
   // 展开合并：meta 里还有 schemaVersion 等字段，整体覆盖会抹掉迁移版本号
   storage.setMeta({
     ...meta,
     demoSeededAt: Date.now(),
     demoDataVersion: DEMO_DATA_VERSION,
-    demoDataIds: collectDemoIds(storage)
+    demoDataIds: ids
   });
   return true;
+}
+
+/**
+ * 合并同名车辆（自愈）。
+ *
+ * 起因：上一版演示数据版本迁移时，`collectDemoIds` 把「库里全部 id」记成了演示数据，
+ * 且重新注入前没清干净 → 出现两辆「小鹏 P7」。同名车会让 `resolveCarStrict`
+ * 判 ambiguous，用户看到的就是「明明有这辆车，AI 却说查无此车」。
+ *
+ * 规则：同名（去空格后）保留**创建最早**的那辆，其余软删并把它名下的记录
+ * 改挂到保留的那辆上——不能直接删车，否则那些记录会变成孤儿数据。
+ */
+function dedupeCarsByName(storage: StorageAdapter): void {
+  const cars = storage.list<Car>('cars').filter(c => !c.deleted);
+  const byName = new Map<string, Car[]>();
+  for (const c of cars) {
+    const key = (c.name || '').replace(/\s+/g, '');
+    if (!key) continue;
+    const arr = byName.get(key) || [];
+    arr.push(c);
+    byName.set(key, arr);
+  }
+
+  const TABLES_WITH_CAR = [
+    'costs',
+    'fuelRecords',
+    'maintains',
+    'maintainHandles',
+    'maintainLogs',
+    'repairs'
+  ] as const;
+
+  for (const [, group] of byName) {
+    if (group.length < 2) continue;
+    // 保留创建最早的（createdAt 相同则保留 id 字典序最小的，保证结果稳定）
+    group.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || a.sourceId.localeCompare(b.sourceId));
+    const keep = group[0];
+    for (const dup of group.slice(1)) {
+      // 记录改挂到保留的那辆，避免变成孤儿
+      for (const table of TABLES_WITH_CAR) {
+        for (const row of storage.list<{ sourceId: string; carSourceId?: string }>(table)) {
+          if (row.carSourceId === dup.sourceId) {
+            const next = { ...row, carSourceId: keep.sourceId };
+            storage.update(table, next as never);
+          }
+        }
+      }
+      storage.softDelete('cars', dup.sourceId);
+    }
+  }
 }
 
 /** 演示数据涉及的数据表 */
@@ -115,20 +187,6 @@ const DEMO_TABLES = [
   'maintainLogs',
   'repairs'
 ] as const;
-
-/**
- * 收集当前库里所有记录的 id —— 注入演示数据后调用，作为「这份数据是演示数据」的凭据。
- *
- * 用清单而不是「按名字/车名识别」：演示数据里的车名可能被用户改过，
- * 按名字删会漏；用 id 清单则精确无歧义。
- */
-function collectDemoIds(storage: StorageAdapter): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const table of DEMO_TABLES) {
-    out[table] = storage.list<{ sourceId: string }>(table).map(r => r.sourceId);
-  }
-  return out;
-}
 
 /**
  * 清掉上一版注入的演示数据。
@@ -162,7 +220,7 @@ function clearDemoData(storage: StorageAdapter, ids?: Record<string, string[]>):
  *   · 纯电车 4 次充满，跨度 1,700 km → 电耗 ≈ 15 kWh/100km；
  *   · 去年（2025）留了 3 笔支出，让「跟去年比」有真实基线，而不是 0。
  */
-function seedDemoData(storage: StorageAdapter): void {
+function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
   const categories = storage
     .list<{ sourceId: string; name: string; deleted?: boolean }>('categories')
     .filter(c => !c.deleted);
@@ -370,4 +428,35 @@ function seedDemoData(storage: StorageAdapter): void {
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: insurance, amount: 4500, costDate: atMonth(-12, 18), remark: '去年保费' });
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: toll, amount: 60, costDate: atMonth(-13, 20), remark: '' });
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: parking, amount: 10, costDate: atMonth(-13, 6), remark: '' });
+
+  /**
+   * 返回**这次种子造出来的 id**。
+   *
+   * 不能返回「库里所有 id」——那会把用户自己加的车也算进演示数据，
+   * 下次版本迁移时一并软删，用户就会遇到「明明有这辆车，AI 说查无此车」。
+   */
+  return {
+    cars: [crv.sourceId, p7.sourceId, tang.sourceId],
+    costs: storage
+      .list<{ sourceId: string; carSourceId?: string }>('costs')
+      .filter(c => [crv.sourceId, p7.sourceId, tang.sourceId].includes(c.carSourceId || ''))
+      .map(c => c.sourceId),
+    refuels: storage
+      .list<{ sourceId: string; carSourceId?: string }>('fuelRecords')
+      .filter(c => [crv.sourceId, p7.sourceId, tang.sourceId].includes(c.carSourceId || ''))
+      .map(c => c.sourceId),
+    maintains: storage
+      .list<{ sourceId: string; carSourceId?: string }>('maintains')
+      .filter(c => [crv.sourceId, p7.sourceId, tang.sourceId].includes(c.carSourceId || ''))
+      .map(c => c.sourceId),
+    maintainHandles: storage
+      .list<{ sourceId: string; carSourceId?: string }>('maintainHandles')
+      .filter(c => [crv.sourceId, p7.sourceId, tang.sourceId].includes(c.carSourceId || ''))
+      .map(c => c.sourceId),
+    maintainLogs: storage
+      .list<{ sourceId: string; carSourceId?: string }>('maintainLogs')
+      .filter(c => [crv.sourceId, p7.sourceId, tang.sourceId].includes(c.carSourceId || ''))
+      .map(c => c.sourceId),
+    repairs: []
+  };
 }

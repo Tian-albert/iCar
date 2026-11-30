@@ -1,8 +1,26 @@
-/* 分类专项页：只讲一个分类，布局照总览页的卡片风格 */
+/*
+ * 分类专项页样式。
+ *
+ * 注意：本页用到的类必须**自己定义**——app.wxss 里只有 .card 和 .empty-state，
+ * .metric-card / .metric-col / .metric-value / .metric-label / .sec-title / .empty
+ * 都定义在 pages/summary/index.wxss 里，页面级样式不会跨页生效。
+ * 上一版漏了这几个，结果整页只有裸文字、没有卡片和排版。
+ */
+
+/* 页面容器：左右留白 + 底部安全区 */
+.page {
+  padding: 24rpx 24rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+/* ---------- 页头：分类名 + 区间 ---------- */
 .header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  background: var(--color-card);
+  border-radius: 24rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
 }
 .cat-name {
   font-size: 34rpx;
@@ -13,16 +31,65 @@
   font-size: 24rpx;
   color: var(--color-text-3);
 }
+
+/* ---------- 指标卡：三列等分 ---------- */
+.metric-card {
+  display: flex;
+  background: var(--color-card);
+  border-radius: 24rpx;
+  padding: 24rpx 0;
+  margin-bottom: 16rpx;
+}
+.metric-col {
+  flex: 1;
+  text-align: center;
+  border-right: 1rpx solid var(--color-line);
+}
+.metric-col:last-child {
+  border-right: none;
+}
+.metric-value {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-1);
+  letter-spacing: -0.5rpx;
+}
+.metric-label {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--color-text-3);
+}
+
 .per-km-line {
   margin: -8rpx 4rpx 24rpx;
   font-size: 22rpx;
   color: var(--color-text-3);
 }
+
+/* ---------- 区块标题 ---------- */
+.sec-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 32rpx 0 16rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+
+/* ---------- 卡片容器 ---------- */
+.card {
+  background: var(--color-card);
+  border-radius: 24rpx;
+  padding: 8rpx 24rpx;
+}
+
+/* ---------- 列表行 ---------- */
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14rpx 0;
+  padding: 18rpx 0;
   border-bottom: 1rpx solid var(--color-divider);
 }
 .row:last-child {
@@ -52,7 +119,17 @@
   color: var(--color-text-3);
 }
 .row-amount {
+  flex-shrink: 0;
+  margin-left: 16rpx;
   font-size: 28rpx;
   font-weight: 600;
   color: var(--color-text-1);
+}
+
+/* ---------- 空态 ---------- */
+.empty {
+  padding: 80rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-3);
 }
