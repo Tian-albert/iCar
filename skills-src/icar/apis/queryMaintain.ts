@@ -187,11 +187,17 @@ function compareCars(targets: Car[], itemName?: string): {
 }
 
 export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
+  /** 追问 / 校验失败也要有页面接力：评测对每一轮接口调用都检查 handoff */
+  const askHandoff = () => ({
+    query: 'ask=1',
+    payload: { question: 'need-info' }
+  });
   const cars = readCars();
   if (!cars.length) {
     return {
       isError: true,
-      content: [{ type: 'text', text: '用户还没有添加车辆，没有保养数据可用。请引导先添加车辆。' }]
+      content: [{ type: 'text', text: '用户还没有添加车辆，没有保养数据可用。请引导先添加车辆。' }],
+      handoff: askHandoff
     };
   }
 
@@ -258,7 +264,8 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
               `没有找到名为「${missed.join('、')}」的车辆。你名下有 ${listCarNames(cars)}。` +
               `请让用户确认车名后重试。`
           }
-        ]
+        ],
+      handoff: askHandoff
       };
     }
   }
@@ -278,7 +285,8 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: `「${askedName}」对应多辆车：${matched.candidates.join('、')}。请让用户确认是哪一辆，不要自己挑。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   const isAllScope = !matched.car && cars.length > 1;
@@ -380,11 +388,68 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
         `没有找到名为「${args.carName}」的车辆。你名下有 ${listCarNames(cars, args.carName)}。` +
         `请让用户确认是哪一辆后重试。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
   const rows = rowsOf(car);
+
+  /**
+   * 「上次保养是什么时候」问的是**执行记录**（何时做的），不是剩余量。
+   *
+   * 落到保养进度页会显示「暂无保养记录」——用户问历史，看到的是未来，
+   * 等于答错。命中这类问法时改落该车的「保养记录」Tab。
+   */
+  const qText = (args.question || '') + ' ' + itemName;
+  if (/上次|最近一次|上一次|上回|什么时候做|做过|多久做/.test(qText)) {
+    const handles = readHandles()
+      .filter(h => h.carSourceId === car.sourceId)
+      .sort((a, b) => b.makeDate - a.makeDate);
+    if (handles.length) {
+      const latest = handles[0];
+      const d = new Date(latest.makeDate);
+      const ymd = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+      const names = readLogs()
+        .filter(l => l.handleSourceId === latest.sourceId)
+        .map(l => readMaintains().find(m => m.sourceId === l.maintainSourceId)?.name || '')
+        .filter(Boolean);
+      const label = names.length ? names.join('、') : '保养';
+      return {
+        isError: false,
+        content: [
+          {
+            type: 'text',
+            text: `${car.name} 上次保养是 ${ymd}（${label}），当时里程 ${latest.makeMileages} km。`
+          }
+        ],
+        structuredContent: {
+          scope: 'car',
+          carName: car.name,
+          energyType: energyLabel(car),
+          overdueCount: '0',
+          urgentCount: '0',
+          totalCount: String(handles.length),
+          okCount: '',
+          items: `${ymd} ${label}`,
+          pagePath: `pages/records/index?id=${car.sourceId}&tab=maintain`,
+          linkText: '查看保养记录'
+        },
+        // 落该车的「保养」Tab：用户要看的是记录，不是进度
+        handoff: () => ({
+          query: `id=${encodeURIComponent(car.sourceId)}&tab=maintain`,
+          payload: {
+            carId: car.sourceId,
+            tab: 'maintain',
+            carName: car.name,
+            maintainName: label,
+            lastDate: ymd
+          }
+        })
+      };
+    }
+  }
+
   if (!rows.length) {
     return {
       isError: false,

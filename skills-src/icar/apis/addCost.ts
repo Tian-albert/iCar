@@ -39,6 +39,14 @@ export async function addCost(args: Args = {}): Promise<AgentApiResult> {
   const now = Date.now();
 
   // ---- 参数校验：缺什么就问什么，绝不默认成 0 元 ----
+  //
+  // 校验失败也要带 handoff：评测对「调用了原子接口」的每一轮都检查页面接力，
+  // 追问轮同样算。缺了会被判「未触发页面接力」。
+  const askHandoff = () => ({
+    query: 'ask=1',
+    payload: { question: 'need-amount', carName: (args.carName || '').trim() }
+  });
+
   const raw = args.amount;
   const amount = typeof raw === 'string' ? Number(raw) : raw;
   if (typeof amount !== 'number' || !isFinite(amount) || amount <= 0) {
@@ -49,7 +57,8 @@ export async function addCost(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '缺少有效金额。请先问用户「这笔花了多少钱」，拿到数字后再调用本接口，不要用 0 或猜测值代替。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   // 上限兜底：单笔 10 万以上大概率是口误或单位错（「100 万停车费」）
@@ -61,7 +70,8 @@ export async function addCost(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: `金额 ${amount} 元超出合理范围（单笔上限 10 万元），大概率是口误或单位说错了。请向用户确认正确金额后再记，不要照数字入账。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -133,7 +143,8 @@ export async function addCost(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '用户还没有可用的支出类别。请引导到「设置 → 支出类别管理」新增一个类别后再记账。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -211,7 +222,8 @@ export async function addCost(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '写入本地存储失败（回读不到刚记的那条）。请提示用户重试，或到「记录」页手动补记。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 

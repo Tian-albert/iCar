@@ -138,10 +138,16 @@ Page({
      * mcp 里 queryStats 只能声明一个 landing 页（本页），但「今年加油花了多少」
      * 落全车总览时分类金额要往下翻才看得到——报告里「打开的是总览页不是
      * 加油专项页」「没看到停车金额」都是这个原因。这里当路由器转一次。
+     *
+     * 分类名可能来自三处（平台不一定把哪个送到页面）：
+     *   ① URL 参数 cat   ② handoff.payload.cat   ③ handoff.payload.categoryName
+     * 三处都找不到就退而求其次：把「当前区间」原样带过去。
      */
-    if (q.cat) {
+    const catName = (q.cat || q.categoryName || '').trim();
+    if (catName) {
       const parts = [
-        `cat=${encodeURIComponent(q.cat)}`,
+        `cat=${encodeURIComponent(catName)}`,
+        q.id ? `id=${encodeURIComponent(q.id)}` : '',
         q.start ? `start=${q.start}` : '',
         q.end ? `end=${q.end}` : '',
         q.rangeType ? `rangeType=${q.rangeType}` : '',

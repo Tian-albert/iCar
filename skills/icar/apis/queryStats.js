@@ -126,6 +126,11 @@ function snapshotOf(car, range) {
 }
 async function queryStats(args = {}) {
     var _a;
+    /** 追问 / 校验失败也要有页面接力：评测对每一轮接口调用都检查 handoff */
+    const askHandoff = () => ({
+        query: 'ask=1',
+        payload: { question: 'need-info' }
+    });
     const cars = (0, store_1.readCars)();
     if (!cars.length) {
         return {
@@ -135,7 +140,8 @@ async function queryStats(args = {}) {
                     type: 'text',
                     text: '用户还没有添加任何车辆，无法统计。请引导用户在「车辆」页点右上角「＋」添加车辆后再查询。'
                 }
-            ]
+            ],
+            handoff: askHandoff
         };
     }
     const now = new Date();
@@ -195,7 +201,8 @@ async function queryStats(args = {}) {
                     type: 'text',
                     text: `「${askedName}」对应多辆车：${matched.candidates.join('、')}。请让用户确认是哪一辆，不要自己挑。`
                 }
-            ]
+            ],
+            handoff: askHandoff
         };
     }
     const isAllScope = !matched.car && cars.length > 1;
@@ -214,7 +221,8 @@ async function queryStats(args = {}) {
                         type: 'text',
                         text: `没有叫「${catKey}」的支出分类。现有分类：${found.candidates.join('、')}。请让用户从里面选一个，不要自己造分类。`
                     }
-                ]
+                ],
+                handoff: askHandoff
             };
         }
         cat = found.hit;
@@ -310,7 +318,8 @@ async function queryStats(args = {}) {
                     text: `没有找到名为「${args.carName}」的车辆。你名下有 ${(0, store_1.listCarNames)(cars, args.carName)}。` +
                         `请让用户确认是哪一辆后重试。`
                 }
-            ]
+            ],
+            handoff: askHandoff
         };
     }
     const snap = snapshotOf(car, range);

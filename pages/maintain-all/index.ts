@@ -61,6 +61,8 @@ Page({
           .map(s => s.trim())
           .filter(Boolean)
       : [];
+    // focus=expire：问「保险年检什么时候到期」时，页面要滚到到期卡而不是保养列表
+    (this as any)._focusExpire = q.focus === 'expire';
   },
 
   onShow() {
@@ -203,6 +205,10 @@ Page({
 
     if (anchor) {
       const scroll = () => (wx as any).pageScrollTo({ selector: `#${anchor}`, duration: 300, offsetTop: -12 });
+      (wx as any).nextTick ? (wx as any).nextTick(scroll) : setTimeout(scroll, 60);
+    } else if ((this as any)._focusExpire) {
+      // 保险/年检到期卡：问到期就得先看到到期
+      const scroll = () => (wx as any).pageScrollTo({ selector: '#expireCard', duration: 300, offsetTop: -12 });
       (wx as any).nextTick ? (wx as any).nextTick(scroll) : setTimeout(scroll, 60);
     }
   },

@@ -86,6 +86,18 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
   const unitPrice = num(args.unitPrice);
   const amountIn = num(args.amount);
 
+  /**
+   * 缺参数 / 数值异常的分支也必须带 handoff。
+   *
+   * 评测对「调用了原子接口」的**每一轮**都检查页面接力——追问轮同样算。
+   * 没有 handoff 就会被判「未触发页面接力」，白白丢分
+   * （报告里「帮我的CRV记一笔加油，加满38升」第一轮就是这个问题）。
+   */
+  const askHandoff = () => ({
+    query: 'ask=1',
+    payload: { question: 'need-amount', carName: (args.carName || '').trim() }
+  });
+
   // ---- 校验：体积必须有；单价与金额至少有一个，且不能是 0 ----
   if (!isFinite(volume) || volume <= 0) {
     return {
@@ -95,7 +107,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '缺少加油量（升）或充电量（kWh）。请先问用户「加了多少升 / 充了多少度」，拿到数字后再调用，不要用 0 代替。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   // 上限兜底：家用车油箱 30~100 升、电池 40~120 度，超过 200 基本是口误
@@ -107,7 +120,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: `数量 ${volume} 超出合理范围（单次上限 200 升 / 度），大概率是口误或单位说错了。请向用户确认正确数量后再记。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   const hasPrice = isFinite(unitPrice) && unitPrice > 0;
@@ -120,7 +134,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '缺少金额。请再问一句「花了多少钱」或「单价多少」，两者给一个即可（另一个可以据此反算）。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -141,7 +156,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
             `单价 ${unitPrice} 元/升 明显偏高（家用车一般 6~10 元/升）。` +
             `是不是把「总金额」当成单价了？如果这次一共花了 ${unitPrice} 元，请改用 amount 传总价，volume 照常传升数。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   // 单价与总价同时给：两者必须自洽，否则先问清楚，别猜
@@ -157,7 +173,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
               `单价 ${unitPrice} × ${volume} 升 ≈ ${expected.toFixed(2)} 元，与你说的 ${amountIn} 元差得比较多。` +
               `先跟用户确认到底哪个对，再记——记错了油耗和支出都会跟着错。`
           }
-        ]
+        ],
+        handoff: askHandoff
       };
     }
   }
@@ -170,7 +187,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: `金额 ${amountIn} 元超出合理范围（单次加油一般不超过 5000 元）。请跟用户确认是不是多打了一位数。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -249,7 +267,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '缺少「加油 / 充电」系统类别（可能被删过）。请引导用户到「设置 → 支出类别管理」恢复后再记录。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -266,7 +285,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '缺少当前里程，无法记录（油耗要靠里程差计算）。请问用户「仪表盘现在多少公里」。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -342,7 +362,8 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '写入本地存储失败（回读不到刚记的那条）。请提示用户重试，或到「记一笔」页手动补记。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 

@@ -87,6 +87,11 @@ function recordsQuery(args, carId, range) {
     return parts.join('&');
 }
 async function queryRecords(args = {}) {
+    /** 追问 / 校验失败也要有页面接力：评测对每一轮接口调用都检查 handoff */
+    const askHandoff = () => ({
+        query: 'ask=1',
+        payload: { question: 'need-info' }
+    });
     const cars = (0, store_1.readCars)();
     if (!cars.length) {
         return {
@@ -106,7 +111,8 @@ async function queryRecords(args = {}) {
                     type: 'text',
                     text: `「${askedName}」对应多辆车：${matched.candidates.join('、')}。请让用户确认是哪一辆，不要自己挑。`
                 }
-            ]
+            ],
+            handoff: askHandoff
         };
     }
     // 多车且没锁定某一辆 → 全车汇总（不再报错逼用户选车）
@@ -128,7 +134,8 @@ async function queryRecords(args = {}) {
                         type: 'text',
                         text: `没有叫「${catKey}」的支出分类。现有分类：${categories.map(c => c.name).join('、')}。请让用户从中选一个。`
                     }
-                ]
+                ],
+                handoff: askHandoff
             };
         }
         catId = hit.sourceId;

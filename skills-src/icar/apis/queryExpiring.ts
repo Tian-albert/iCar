@@ -163,15 +163,23 @@ export async function queryExpiring(args: Args = {}): Promise<AgentApiResult> {
       count: String(rows.length),
       overdueCount: String(overdueCount),
       items: list,
-      pagePath: matched.car ? `pages/vehicle-detail/index?id=${matched.car.sourceId}&section=maintain` : '',
+      pagePath: matched.car
+        ? `pages/vehicle-detail/index?id=${matched.car.sourceId}&section=maintain`
+        : 'pages/maintain-all/index?focus=expire',
       linkText: '查看到期提醒'
     },
-    // 全车 → 保养项目页（临期/超期清单就在这里）；单车 → 该车详情
+    /**
+     * 全车 → 保养项目页，并带上 focus=expire 让页面**滚到保险/年检到期卡**。
+     *
+     * 不带 focus 时页面停在保养项列表上，用户问「保险年检什么时候到期」
+     * 看到的却全是保养项目——报告里「页面只显示保养项目」就是这么来的。
+     */
     handoff: () => ({
-      query: matched.car ? `id=${encodeURIComponent(matched.car.sourceId)}` : 'rangeType=all',
+      query: matched.car ? `id=${encodeURIComponent(matched.car.sourceId)}` : 'focus=expire',
       payload: {
         carId: matched.car ? matched.car.sourceId : '',
         carName: matched.car ? matched.car.name : '',
+        focus: 'expire',
         count: rows.length
       }
     })

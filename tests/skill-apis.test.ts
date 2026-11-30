@@ -673,7 +673,10 @@ describe('页面接力（handoff）——评测「页面有效性」依赖它', 
     // 「我有几辆车」→ 我的车辆列表；「今年花了多少」→ 概览
     // 「我有哪些车」要看的是车库列表，不是统计页
     expect(pathOf('queryCars')).toBe('pages/index/index');
-    expect(pathOf('queryStats')).toBe('pages/summary/index');
+    // queryStats 落在分类专项页：平台按 mcp 声明打开页面，
+    // 「带分类」「不带分类」「单车」三种查询共用一个 landing 页，
+    // 由 pages/category 自己分流（带 cat → 分类明细；带 id → 单车统计；否则 → 总览）
+    expect(pathOf('queryStats')).toBe('pages/category/index');
     // 全车保养页：按车分组列临期/超期，比概览锚点更精准
     expect(pathOf('queryMaintain')).toBe('pages/maintain-all/index');
     // 写操作落到**记录页**：刚记完的那条就在列表第一条，用户能立刻确认

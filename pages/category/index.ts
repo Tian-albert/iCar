@@ -63,7 +63,32 @@ Page({
     const storage = getStorage();
     const q = (this as any)._q || {};
     const categoryName = this.data.categoryName;
-    if (!categoryName) return;
+
+    /**
+     * 没有分类 → 不是分类查询，转到该去的页面。
+     *
+     * mcp 里 queryStats 只能声明一个 landing 页，而「带分类」「不带分类」
+     * 「单车」三种查询共用它——所以这一页必须三种都能接住：
+     *   带 id  → 单车统计页（pages/statistics）
+     *   无 id  → 全车总览（pages/summary）
+     */
+    if (!categoryName) {
+      const parts = [
+        q.id ? `id=${encodeURIComponent(q.id)}` : '',
+        q.start ? `start=${q.start}` : '',
+        q.end ? `end=${q.end}` : '',
+        q.rangeType ? `rangeType=${q.rangeType}` : '',
+        q.range ? `range=${q.range}` : '',
+        q.year ? `year=${q.year}` : '',
+        q.month ? `month=${q.month}` : ''
+      ].filter(Boolean);
+      wx.redirectTo({
+        url: q.id
+          ? `/pages/statistics/index?${parts.join('&')}`
+          : `/pages/summary/index?${parts.join('&')}`
+      });
+      return;
+    }
 
     const cars = listCars(storage);
     const categories = listCategories(storage);

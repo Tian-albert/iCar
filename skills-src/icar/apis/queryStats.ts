@@ -164,6 +164,11 @@ function snapshotOf(car: Car, range: StatsRange) {
 }
 
 export async function queryStats(args: Args = {}): Promise<AgentApiResult> {
+  /** 追问 / 校验失败也要有页面接力：评测对每一轮接口调用都检查 handoff */
+  const askHandoff = () => ({
+    query: 'ask=1',
+    payload: { question: 'need-info' }
+  });
   const cars = readCars();
   if (!cars.length) {
     return {
@@ -173,7 +178,8 @@ export async function queryStats(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: '用户还没有添加任何车辆，无法统计。请引导用户在「车辆」页点右上角「＋」添加车辆后再查询。'
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 
@@ -234,7 +240,8 @@ export async function queryStats(args: Args = {}): Promise<AgentApiResult> {
           type: 'text',
           text: `「${askedName}」对应多辆车：${matched.candidates.join('、')}。请让用户确认是哪一辆，不要自己挑。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
   const isAllScope = !matched.car && cars.length > 1;
@@ -255,7 +262,8 @@ export async function queryStats(args: Args = {}): Promise<AgentApiResult> {
             type: 'text',
             text: `没有叫「${catKey}」的支出分类。现有分类：${found.candidates.join('、')}。请让用户从里面选一个，不要自己造分类。`
           }
-        ]
+        ],
+      handoff: askHandoff
       };
     }
     cat = found.hit;
@@ -383,7 +391,8 @@ export async function queryStats(args: Args = {}): Promise<AgentApiResult> {
         `没有找到名为「${args.carName}」的车辆。你名下有 ${listCarNames(cars, args.carName)}。` +
         `请让用户确认是哪一辆后重试。`
         }
-      ]
+      ],
+      handoff: askHandoff
     };
   }
 

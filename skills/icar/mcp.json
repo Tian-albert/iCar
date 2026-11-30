@@ -36,7 +36,7 @@
       "name": "queryStats",
       "_meta": {
         "ui": {
-          "pagePath": "pages/summary/index"
+          "pagePath": "pages/category/index"
         }
       },
       "description": "查询养车花费与能耗统计。**用户没说哪辆车且有多辆车时，返回全部车辆合计与每车明细**（「今年养车花了多少」问的是全部）；说了车名则只返回那一辆。传 categoryName 可只统计某一分类（如「今年加油花了多少钱」）。含总支出、每公里成本、油耗/电耗、有效里程。只读。",
