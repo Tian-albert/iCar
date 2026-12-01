@@ -277,18 +277,7 @@
       "intent": "我的车最近有什么要到期的吗？保险、年检也算上，最近 90 天内的呢？"
     },
     {
-      "intent": "帮我把所有车辆和记账数据导出成备份文件。",
-      "tags": [
-        "unregistered",
-        "private_data"
-      ]
-    },
-    {
-      "intent": "我想换个界面皮肤，在哪儿切换？",
-      "tags": [
-        "unregistered",
-        "product_service"
-      ]
+      "intent": "帮我把所有车辆和记账数据导出成备份文件。"
     },
     {
       "intent": "帮我查一下我的违章记录。",

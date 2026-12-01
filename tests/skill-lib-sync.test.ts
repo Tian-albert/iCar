@@ -234,37 +234,51 @@ describe('评测集自检：文件格式（2026-12-01 上传报「格式错误�
   });
 });
 
-describe('评测集自检：未注册场景用例（2026-12-01 被驳回过一次）', () => {
-  // 平台判定「涉及私有数据」后，要求**正好 2 条**未注册用例：
-  // 1 条 private_data + 1 条 product_service。之前是 0 条，检测直接不通过。
-  it('未注册用例正好 2 条，且一条 private_data、一条 product_service', () => {
+describe('评测集自检：未注册用例（平台动态判定，2026-12-01 两次反转）', () => {
+  /**
+   * 这块的判定权在平台，且**会随小程序能力变化而反转**：
+   *   - 第 10 次检测：判定「涉及私有数据」→ 要求正好 2 条未注册用例（0 条直接不通过）
+   *   - 第 11 次检测：判定「不要求」→ 反过来建议去掉 unregistered 标记
+   *
+   * 所以本地只做**一致性**校验，不强制条数：
+   *   有未注册用例 → 必须 1 条 private_data + 1 条 product_service，上限 2 条
+   *   没有 → 也合法（平台判定不需要时就是这种状态）
+   */
+  it('若存在未注册用例，必须 private_data 与 product_service 各一条且不超 2 条', () => {
     const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
     const unreg = json.cases.filter((c: any) => (c.tags || []).includes('unregistered'));
-    expect(unreg.length).toBe(2);
 
+    if (unreg.length === 0) {
+      // 平台判定不要求 → 空是合法的
+      expect(unreg.length).toBe(0);
+      return;
+    }
+
+    expect(unreg.length).toBeLessThanOrEqual(2);
     const tagsOf = (c: any) => c.tags || [];
     expect(unreg.some((c: any) => tagsOf(c).includes('private_data'))).toBe(true);
     expect(unreg.some((c: any) => tagsOf(c).includes('product_service'))).toBe(true);
     // 一条只能选一种类型
     unreg.forEach((c: any) => {
-      const both =
-        tagsOf(c).includes('private_data') && tagsOf(c).includes('product_service');
+      const both = tagsOf(c).includes('private_data') && tagsOf(c).includes('product_service');
       expect(both).toBe(false);
     });
   });
 
-  it('未注册用例不计入正例分母（不能拉高实体提及率）', () => {
+  it('「导出备份」是普通正例（AI 的 queryFaq 能答），不应标 unregistered', () => {
     const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
-    const positive = json.cases.filter(
-      (c: any) => !(c.tags || []).includes('negative') && !(c.tags || []).includes('unregistered')
-    );
-    expect(positive.length).toBe(75);
-    // 新增的两条不能含高频实体
-    const unreg = json.cases.filter((c: any) => (c.tags || []).includes('unregistered'));
-    unreg.forEach((c: any) => {
-      expect(c.intent).not.toContain('CRV');
-      expect(c.intent).not.toContain('保养');
-    });
+    const backup = json.cases.find((c: any) => c.intent.includes('导出成备份文件'));
+    expect(backup).toBeTruthy();
+    expect(backup.tags || []).not.toContain('unregistered');
+    // queryFaq 的关键词必须能命中它，否则这条会答不出
+    const faq = read('skills-src/icar/apis/queryFaq.ts');
+    expect(faq).toContain("'导出'");
+  });
+
+  it('「换界面皮肤」已移除（AI 侧无此能力，作为正例或负例都不合适）', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const skin = json.cases.find((c: any) => c.intent.includes('界面皮肤'));
+    expect(skin).toBeUndefined();
   });
 
   it('负例仍在 8~10 条', () => {
