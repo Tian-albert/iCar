@@ -61,18 +61,41 @@ for (const c of cases) {
   }
 }
 
-// 3. 未注册场景：**平台按小程序能力动态判定是否要求**（车记本实测：不要求）。
-//    若平台判定需要，规则是 1 条 private_data + 1 条 product_service、上限 2 条。
-//    这里只做一致性检查，不作为硬性失败——以评测工具的实际检测结果为准。
+// 3. 未注册场景：**平台按小程序能力动态判定是否要求**，结论会反转。
+//
+//    历史判定记录（同一份能力、同一份用例，平台给出过相反的要求）：
+//      · 2026-12-01 第 10 次检测：判定「涉及私有数据」→ **要求**正好 2 条
+//        （0 条直接判「未通过」：「要求至少 2 条且不超过 2 条未注册用例」）
+//      · 2026-12-01 第 11 次检测：判定**不要求** → 反过来「建议去除 case 76/77
+//        的 unregistered 标记」
+//
+//    教训：**不要把它当硬性要求**。上一轮按「必须 2 条」处理，补了 2 条，
+//    下一轮平台就说不需要——来回折腾。正确做法是两种状态都接受，
+//    只校验「有的话格式对不对」：
+//      · 有 → 必须 1 条 private_data + 1 条 product_service，上限 2 条
+//      · 无 → 合法（平台判定不需要时就是这种状态）
+//
+//    另外：标 unregistered 前先确认「AI 真的没这个能力」。
+//      case76「导出备份」→ queryFaq 有「备份/导出」关键词，能答 → 应是正例
+//      case77「换界面皮肤」→ FAQ 无此概念，答不出 → 已删除（作正例必错、
+//        作负例也不典型，因为小程序真有这功能）
 if (unregistered.length) {
   const hasPrivate = unregistered.some(c => has(c, 'private_data'));
   const hasService = unregistered.some(c => has(c, 'product_service'));
   if (hasPrivate !== hasService) {
     errors.push('未注册用例必须同时包含 private_data 与 product_service 各一条');
   }
-  if (unregistered.length > 2) warn.push(`未注册用例 ${unregistered.length} 条，官方上限 2 条`);
+  if (unregistered.length > 2) {
+    warn.push(`未注册用例 ${unregistered.length} 条，官方上限 2 条`);
+  }
+  warn.push(
+    '未注册用例是平台动态判定的项：若下次检测说「不要求」，去掉 unregistered 标记即可，不要新增'
+  );
 } else {
-  warn.push('当前无未注册用例；若平台检测判定需要（涉及私有数据），需补 1 条 private_data + 1 条 product_service');
+  // 空是合法状态，只提示不报错
+  warn.push(
+    '当前无未注册用例（合法）。若平台检测判定「涉及私有数据需要提供」，再补 1 条 private_data + 1 条 product_service'
+  );
 }
 
 // 4. 原子接口覆盖度 ≥85%（按关键词粗判，官方由模型判定）
