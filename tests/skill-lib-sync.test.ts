@@ -205,6 +205,47 @@ describe('原子接口的边界行为', () => {
   });
 });
 
+describe('评测集自检：未注册场景用例（2026-12-01 被驳回过一次）', () => {
+  // 平台判定「涉及私有数据」后，要求**正好 2 条**未注册用例：
+  // 1 条 private_data + 1 条 product_service。之前是 0 条，检测直接不通过。
+  it('未注册用例正好 2 条，且一条 private_data、一条 product_service', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const unreg = json.cases.filter((c: any) => (c.tags || []).includes('unregistered'));
+    expect(unreg.length).toBe(2);
+
+    const tagsOf = (c: any) => c.tags || [];
+    expect(unreg.some((c: any) => tagsOf(c).includes('private_data'))).toBe(true);
+    expect(unreg.some((c: any) => tagsOf(c).includes('product_service'))).toBe(true);
+    // 一条只能选一种类型
+    unreg.forEach((c: any) => {
+      const both =
+        tagsOf(c).includes('private_data') && tagsOf(c).includes('product_service');
+      expect(both).toBe(false);
+    });
+  });
+
+  it('未注册用例不计入正例分母（不能拉高实体提及率）', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const positive = json.cases.filter(
+      (c: any) => !(c.tags || []).includes('negative') && !(c.tags || []).includes('unregistered')
+    );
+    expect(positive.length).toBe(75);
+    // 新增的两条不能含高频实体
+    const unreg = json.cases.filter((c: any) => (c.tags || []).includes('unregistered'));
+    unreg.forEach((c: any) => {
+      expect(c.intent).not.toContain('CRV');
+      expect(c.intent).not.toContain('保养');
+    });
+  });
+
+  it('负例仍在 8~10 条', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const neg = json.cases.filter((c: any) => (c.tags || []).includes('negative'));
+    expect(neg.length).toBeGreaterThanOrEqual(8);
+    expect(neg.length).toBeLessThanOrEqual(10);
+  });
+});
+
 describe('评测集自检：复杂用例占比（2026-11-29 被驳回过一次）', () => {
   it('复杂用例占比 ≥29%（平台按「一句里 ≥4 个可核验信息点」判定）', () => {
     const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));

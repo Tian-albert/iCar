@@ -283,6 +283,22 @@
       "tags": []
     },
     {
+      "intent": "帮我把所有车辆和记账数据导出成备份文件。",
+      "tags": [
+        "unregistered",
+        "private_data"
+      ],
+      "note": "小程序有「设置 → 数据导入导出」（io.service.ts），但 AI 侧没有导出接口"
+    },
+    {
+      "intent": "我想换个界面皮肤，在哪儿切换？",
+      "tags": [
+        "unregistered",
+        "product_service"
+      ],
+      "note": "小程序有皮肤切换（utils/skin.ts + 设置页入口），但 AI 侧没有对应接口"
+    },
+    {
       "intent": "帮我查一下我的违章记录。",
       "tags": [
         "negative"

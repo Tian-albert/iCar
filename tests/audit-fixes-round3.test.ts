@@ -382,7 +382,9 @@ describe('概览汇总：批量查询与逐车查询结果一致', () => {
     } as any);
     const cat = listCategories(a)[0];
     const d = new Date(now);
-    const thisMonth = new Date(d.getFullYear(), d.getMonth(), 2).getTime();
+    // 用「本月 1 号」而不是 2 号：每月 1 号跑测试时，2 号是未来日期，
+    // 会被 saveCost 的日期校验挡掉，导致 amount 落库为 0（每月初必红一次）
+    const thisMonth = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
     const lastYear = new Date(d.getFullYear() - 1, 5, 1).getTime();
 
     saveCost(a, { carSourceId: car.sourceId, categorySourceId: cat.sourceId, amount: 100, costDate: thisMonth } as any);
