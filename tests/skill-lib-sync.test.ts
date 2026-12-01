@@ -205,6 +205,35 @@ describe('原子接口的边界行为', () => {
   });
 });
 
+describe('评测集自检：文件格式（2026-12-01 上传报「格式错误」）', () => {
+  // 平台 schema 只认 intent + tags。我加了个 note 字段（给未注册用例写说明），
+  // 上传直接报「当前文件格式存在错误」——第 10 次检测通过时没有这个字段。
+  it('每条用例只有 intent 和 tags 两个字段', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const bad: string[] = [];
+    json.cases.forEach((c: any, i: number) => {
+      const extra = Object.keys(c).filter(k => k !== 'intent' && k !== 'tags');
+      if (extra.length) bad.push(`第 ${i + 1} 条：${extra.join(', ')}`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('没有空 tags 数组（空数组应整个省略）', () => {
+    const json = JSON.parse(read('docs/ai-eval/eval-cases.json'));
+    const empty = json.cases.filter((c: any) => Array.isArray(c.tags) && c.tags.length === 0);
+    expect(empty).toEqual([]);
+  });
+
+  it('文件是合法 JSON、无 BOM、无控制字符', () => {
+    const buf = fsx.readFileSync('docs/ai-eval/eval-cases.json');
+    // 无 BOM
+    expect(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf).toBe(false);
+    const text = buf.toString('utf8');
+    expect(text.match(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g)).toBeNull();
+    expect(() => JSON.parse(text)).not.toThrow();
+  });
+});
+
 describe('评测集自检：未注册场景用例（2026-12-01 被驳回过一次）', () => {
   // 平台判定「涉及私有数据」后，要求**正好 2 条**未注册用例：
   // 1 条 private_data + 1 条 product_service。之前是 0 条，检测直接不通过。
