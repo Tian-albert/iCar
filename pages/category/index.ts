@@ -133,22 +133,34 @@ Page({
         if (hit) carId = hit.sourceId;
       }
 
-      // 区间参数名要转成统计页认的那套：range=year|month|all|custom
-      const rangeType = q.range || q.rangeType || '';
-      const parts = [
-        carId ? `id=${encodeURIComponent(carId)}` : '',
+      /**
+       * 区间类型两个键名都要兼容，但**两个目标页认的名字不同**：
+       *   统计页（statistics）→ `range`
+       *   总览页（summary）   → `rangeType`
+       *
+       * 之前这里统一写成 `range=`，转发到 summary 时它的 `rangeType` 读不到，
+       * 于是「查某月/某区间」全部退回「今年」——报告里 10 条「查 12 月显示年度
+       * 总览」「查上个月显示全年」都是这个原因。
+       */
+      const rt = q.range || q.rangeType || '';
+      const rest = [
         q.start ? `start=${q.start}` : '',
         q.end ? `end=${q.end}` : '',
-        rangeType ? `range=${rangeType}` : '',
         q.year ? `year=${q.year}` : '',
         q.month ? `month=${q.month}` : ''
       ].filter(Boolean);
 
-      wx.redirectTo({
-        url: carId
-          ? `/pages/statistics/index?${parts.join('&')}`
-          : `/pages/summary/index?${parts.join('&')}`
-      });
+      if (carId) {
+        const parts = [
+          `id=${encodeURIComponent(carId)}`,
+          rt ? `range=${rt}` : '',
+          ...rest
+        ].filter(Boolean);
+        wx.redirectTo({ url: `/pages/statistics/index?${parts.join('&')}` });
+      } else {
+        const parts = [rt ? `rangeType=${rt}` : '', ...rest].filter(Boolean);
+        wx.redirectTo({ url: `/pages/summary/index?${parts.join('&')}` });
+      }
       return;
     }
 

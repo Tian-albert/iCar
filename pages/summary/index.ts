@@ -154,12 +154,14 @@ Page({
      */
     const catName = (q.cat || q.categoryName || '').trim();
     if (catName) {
+      // 区间类型两个键名都认（接口侧 summaryQuery 用 rangeType、carStatsQuery 用 range）
+      const rt = q.rangeType || q.range || '';
       const parts = [
         `cat=${encodeURIComponent(catName)}`,
         q.id ? `id=${encodeURIComponent(q.id)}` : '',
         q.start ? `start=${q.start}` : '',
         q.end ? `end=${q.end}` : '',
-        q.rangeType ? `rangeType=${q.rangeType}` : '',
+        rt ? `rangeType=${rt}` : '',
         q.year ? `year=${q.year}` : '',
         q.month ? `month=${q.month}` : ''
       ].filter(Boolean);
@@ -168,12 +170,14 @@ Page({
     }
 
     const now = new Date();
+    // 区间类型两个键名都认：summaryQuery 用 rangeType、carStatsQuery 用 range
+    const rtIn = q.rangeType || q.range || '';
     const type =
-      q.rangeType === 'month'
+      rtIn === 'month'
         ? 'month'
-        : q.rangeType === 'all'
+        : rtIn === 'all'
           ? 'all'
-          : q.rangeType === 'custom'
+          : rtIn === 'custom'
             ? 'custom'
             : 'year';
     const year = Number(q.year) || now.getFullYear();

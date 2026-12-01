@@ -24,14 +24,17 @@ describe('单车统计落点链路', () => {
     expect(src).toContain('pages/statistics/index?id=');
   });
 
-  it('分类页转发：id 丢了用车名反查，区间参数名转成 range', () => {
+  it('分类页转发：id 丢了用车名反查，且两个目标页各用各的区间参数名', () => {
     const src = read('pages/category/index.ts');
     // 车名反查
     expect(src).toContain('nameHint');
     expect(src).toContain('carsAll.find');
-    // 参数名必须转成统计页认的 range（否则统计页读不到区间）
-    expect(src).toMatch(/const rangeType = q\.range \|\| q\.rangeType/);
-    expect(src).toContain('`range=${rangeType}`');
+    // 区间类型两个键名都认
+    expect(src).toMatch(/const rt = q\.range \|\| q\.rangeType/);
+    // 统计页认 range、总览页认 rangeType —— 用同一个名字会把区间丢掉，
+    // 表现就是「查某月却显示全年」（第十轮 10 条关联性差的主因）
+    expect(src).toContain('`range=${rt}`');
+    expect(src).toContain('`rangeType=${rt}`');
   });
 
   it('统计页：carId 为空时靠车名/单车反查，不直接 safeBack', () => {

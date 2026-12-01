@@ -101,6 +101,22 @@ function tabOf(args: Args): string {
  * 页面只认 id / tab / category / start / end；这里把 rangeType+年月 先换算成
  * start/end，否则「上个月」在页面上等于没筛（之前就是这么丢的）。
  */
+/**
+ * 总览页认的区间参数（`rangeType` 那一套）。
+ *
+ * 与 `recordsQuery` 的区别：记录页认 `start`/`end`，总览页认 `rangeType+年月`。
+ * 两者不能混用——混了区间就丢，页面退回「今年」。
+ */
+function summaryRangeQuery(range: StatsRange): string {
+  if (range.type === 'all') return 'rangeType=all';
+  if (range.type === 'year') return `rangeType=year&year=${range.year}`;
+  if (range.type === 'custom') {
+    const { start, end } = resolveRange(range);
+    return `rangeType=custom&start=${ymd(start)}&end=${ymd(end)}`;
+  }
+  return `rangeType=month&year=${range.year}&month=${range.month}`;
+}
+
 function recordsQuery(args: Args, carId: string, range: StatsRange): string {
   const parts: string[] = [];
   if (carId) parts.push(`id=${encodeURIComponent(carId)}`);
@@ -294,6 +310,25 @@ export async function queryRecords(args: Args = {}): Promise<AgentApiResult> {
   const carName = matched.car ? matched.car.name : '';
   const query = recordsQuery(args, matched.car ? matched.car.sourceId : '', range);
 
+  /**
+   * 全车汇总（没说车名，或说了但匹配不上多辆车）**不能落 records 页**。
+   *
+   * `pages/records` 是**单车视图**：没有 carId 时它取不到加油/保养/维修，
+   * 只能列出全部车的支出，页头还会显示「没找到这辆车」——报告里
+   * 「问国庆哪天花最多，页面显示没车且 0 条记录」「查保养记录提示没找到车」
+   * 都是这个原因。
+   *
+   * 全车场景按问的是什么分流：
+   *   保养类（type=maintain）→ 保养项目页（按车分组，能看到各车保养项与记录）
+   *   其它                   → 总览页（有按日/月趋势图，「哪天花得最多」看得出来）
+   */
+  const tab = tabOf(args);
+  const pagePath = matched.car
+    ? `pages/records/index?${query}`
+    : tab === 'maintain'
+      ? `pages/maintain-all/index?rangeType=all`
+      : `pages/summary/index?${summaryRangeQuery(range)}${catLabel ? `&cat=${encodeURIComponent(catLabel)}` : ''}`;
+
   return {
     isError: false,
     content: [{ type: 'text', text }],
@@ -306,12 +341,24 @@ export async function queryRecords(args: Args = {}): Promise<AgentApiResult> {
       totalExpense: total.toFixed(2),
       byCar: carText,
       items: listText,
-      pagePath: `pages/records/index?${query}`,
-      linkText: '查看全部记录'
+      pagePath,
+      linkText: matched.car ? '查看全部记录' : '查看数据总览'
     },
-    // 页面接力：带上车辆/类别/区间，落进去就是筛好的列表，不再是空白页
+    /**
+     * 页面接力：**必须与 pagePath 落同一个页面、同一套参数**。
+     *
+     * 单车 → records（认 start/end）
+     * 全车 → summary（认 rangeType+年月）
+     *
+     * 之前一律用 records 的参数，全车时既落错页、区间也丢。
+     */
     handoff: () => ({
-      query,
+      // 与 pagePath 落同一个页面、同一套参数
+      query: matched.car
+        ? query
+        : tab === 'maintain'
+          ? 'rangeType=all'
+          : summaryRangeQuery(range) + (catLabel ? `&cat=${encodeURIComponent(catLabel)}` : ''),
       payload: {
         carId: carName ? matched.car?.sourceId || '' : '',
         carName,
@@ -320,7 +367,10 @@ export async function queryRecords(args: Args = {}): Promise<AgentApiResult> {
         categoryName: catLabel,
         count: rows.length,
         rangeLabel: rangeText,
-        // 区间也进 payload：query 万一没送达，页面靠它仍然筛得住
+        // 区间进 payload：query 万一没送达，页面靠它仍然筛得住
+        rangeType: range.type,
+        ...(range.type === 'year' || range.type === 'month' ? { year: range.year } : {}),
+        ...(range.type === 'month' ? { month: range.month } : {}),
         ...(range.type !== 'all'
           ? (() => {
               const r = resolveRange(range);

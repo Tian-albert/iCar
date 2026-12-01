@@ -1663,3 +1663,60 @@ describe('第八轮修复：库漂移 + alias 多命中 + 记录页空白', () =
     expect(res.structuredContent.carName).toBe('老王的 CRV');
   });
 });
+
+describe('第十轮修复：同期对比一次给全 + 区间参数名各自对齐', () => {
+  it('queryStats 直接返回同比（模型不必再查去年，避免抢页面）', async () => {
+    const { queryStats } = loadApis();
+    const res = await queryStats({ rangeType: 'year', year: 2026 });
+    expect(res.isError).toBe(false);
+    const sc = res.structuredContent;
+    // 至少要有「上一周期」的口径字段：没有它模型只能再调一次接口去查去年，
+    // 而第二次调用会把页面抢到「去年总览」
+    expect(sc).toHaveProperty('prevRangeLabel');
+    expect(sc).toHaveProperty('prevTotalExpense');
+    // 去年有数据时还要给出差额与方向
+    if (Number(sc.prevTotalExpense) > 0) {
+      expect(sc).toHaveProperty('diffExpense');
+      expect(sc).toHaveProperty('trend');
+      expect(res.content[0].text).toMatch(/涨|降|持平/);
+    }
+  });
+
+  it('queryRecords 全车汇总落总览页（records 页没 carId 会显示「没找到这辆车」）', async () => {
+    // 只有一辆车时不会进全车作用域，先补一辆
+    addSecondCar();
+    const { queryRecords } = loadApis();
+    const res = await queryRecords({ type: 'all' });
+    expect(res.isError).toBe(false);
+    expect(res.structuredContent.scope).toBe('all');
+    // 落点必须是总览，不能是 records
+    expect(res.structuredContent.pagePath).toContain('pages/summary/index');
+    const { query } = res.handoff({ result: res } as any);
+    expect(query).toContain('rangeType=');
+  });
+
+  it('queryRecords 单车仍落 records 页（那条路是对的）', async () => {
+    const { queryRecords } = loadApis();
+    const res = await queryRecords({ carName: '我的 CRV' });
+    expect(res.structuredContent.pagePath).toContain('pages/records/index');
+  });
+
+  it('parsePageRange 同时认 range 与 rangeType（单车分支用 range）', () => {
+    const { parsePageRange } = require('../utils/date');
+    const byType = parsePageRange({ rangeType: 'month', year: '2026', month: '3' });
+    const byRange = parsePageRange({ range: 'month', year: '2026', month: '3' });
+    expect(byType.start).toBe(byRange.start);
+    expect(byType.label).toBe(byRange.label);
+    // all 也要认 range
+    const all = parsePageRange({ range: 'all' });
+    expect(all.start).toBe(0);
+    expect(all.end).toBe(0);
+  });
+
+  it('油箱剩余油量有 FAQ 兜底（不采集实时油量，但给替代方案）', async () => {
+    const { queryFaq } = loadApis();
+    const res = await queryFaq({ question: '现在这箱油还剩多少' });
+    expect(res.isError).toBe(false);
+    expect(res.content[0].text).toContain('不采集实时油量');
+  });
+});

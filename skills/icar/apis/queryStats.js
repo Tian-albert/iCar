@@ -75,6 +75,63 @@ function parseYmd(text) {
  * 页面靠它还原「用户问的是哪个区间」——不带参数就只能显示默认的本年，
  * 于是出现「问某月却显示全年」。参数值都不含特殊字符，无需 encode。
  */
+/**
+ * 上一个周期的区间（今年→去年、本月→上月、自定义→等长的前一段）。
+ *
+ * 为什么要它：「跟去年比涨了还是降了」这类问法，接口此前**完全不给对比数据**，
+ * 模型只能再调一次 `queryStats(year-1)` 去查去年——而**第二次调用会把页面
+ * 抢走**，用户看到的是「去年总览」（报告里「问今年比去年涨跌，页面只显示
+ * 去年总览」就是这么来的）。一次给全，模型就不用二次查询。
+ *
+ * `all` 没有「上一段」，返回 null。
+ */
+function prevPeriod(range) {
+    if (range.type === 'year')
+        return { type: 'year', year: range.year - 1 };
+    if (range.type === 'month') {
+        const d = new Date(range.year, range.month - 1, 1);
+        d.setMonth(d.getMonth() - 1);
+        return { type: 'month', year: d.getFullYear(), month: d.getMonth() + 1 };
+    }
+    if (range.type === 'custom') {
+        // 等长的前一段：「最近半个月」比的是它前面那半个月
+        const span = range.end - range.start;
+        return { type: 'custom', start: range.start - span - 1, end: range.start - 1 };
+    }
+    return null;
+}
+/** 同期对比的文案与数值（数字只从这里出，模型不要自己算） */
+function compareWithPrev(range, currentTotal, totalOf) {
+    const prev = prevPeriod(range);
+    if (!prev)
+        return { text: '', fields: {} };
+    const prevTotal = totalOf(prev);
+    const prevLabel = rangeLabel(prev);
+    if (prevTotal <= 0 && currentTotal <= 0)
+        return { text: '', fields: {} };
+    if (prevTotal <= 0) {
+        return {
+            text: ` ${prevLabel}没有支出记录，无法比较涨跌。`,
+            fields: { prevRangeLabel: prevLabel, prevTotalExpense: '0.00' }
+        };
+    }
+    const diff = currentTotal - prevTotal;
+    const pct = (diff / prevTotal) * 100;
+    const word = diff > 0 ? '涨' : diff < 0 ? '降' : '持平';
+    const detail = diff === 0
+        ? '与去年同期持平'
+        : `比${prevLabel}${word} ¥${Math.abs(diff).toFixed(2)}（${pct > 0 ? '+' : ''}${pct.toFixed(1)}%）`;
+    return {
+        text: ` ${prevLabel}支出 ¥${prevTotal.toFixed(2)}，${detail}。`,
+        fields: {
+            prevRangeLabel: prevLabel,
+            prevTotalExpense: prevTotal.toFixed(2),
+            diffExpense: diff.toFixed(2),
+            diffPercent: pct.toFixed(1),
+            trend: word
+        }
+    };
+}
 function summaryQuery(range) {
     if (range.type === 'all')
         return 'rangeType=all';
@@ -267,19 +324,29 @@ async function queryStats(args = {}) {
         const catText = cat
             ? `${catsText(cat, total, mileage)}。`
             : '';
+        /**
+         * 同期对比：一次查全，避免模型为了答「跟去年比涨了还是降了」再调一次接口
+         * ——第二次调用会把页面抢到「去年总览」。
+         */
+        const cmp = compareWithPrev(range, total, r => {
+            const prevRows = cars.map(car => snapshotOf(car, r));
+            return prevRows.reduce((s, x) => s + x.expense.total, 0);
+        });
         const text = cat
             ? nameMissNote +
                 `${cars.length} 辆车 ${label}${catText}` +
                 `全部支出 ¥${total.toFixed(2)}${mileage > 0 ? `，每公里 ¥${perKm.toFixed(3)}` : ''}。` +
+                `${cmp.text ? cmp.text.trim() : ''}` +
                 `需要看某一辆的明细，告诉我车名即可。`
             : nameMissNote +
                 `${cars.length} 辆车 ${label}：${perKmPart}。` +
                 `各车明细：${breakdownText}${restCount > 0 ? ` 等 ${ranked.length} 辆` : ''}。` +
+                `${cmp.text ? cmp.text.trim() : ''}` +
                 `需要看某一辆的完整统计，告诉我车名即可。`;
         return {
             isError: false,
             content: [{ type: 'text', text }],
-            structuredContent: Object.assign(Object.assign({ scope: 'all', carCount: String(cars.length), rangeLabel: label, totalExpense: total.toFixed(2), perKm: perKm.toFixed(3), perKmExFuel: perKmExFuel.toFixed(3), mileageIncreased: String(mileage), breakdown: breakdownText }, (cat
+            structuredContent: Object.assign(Object.assign(Object.assign({ scope: 'all', carCount: String(cars.length), rangeLabel: label, totalExpense: total.toFixed(2), perKm: perKm.toFixed(3), perKmExFuel: perKmExFuel.toFixed(3), mileageIncreased: String(mileage), breakdown: breakdownText }, cmp.fields), (cat
                 ? {
                     categoryName: cat.name,
                     categoryAmount: cat.amount.toFixed(2),
@@ -361,26 +428,30 @@ async function queryStats(args = {}) {
         ? `支出 ¥${total} ÷ 有效里程 ${snap.mileage.increased} km = 每公里 ¥${perKm}` +
             `（不含${energyCostLabel} ¥${perKmExFuel}）；`
         : '区间内没有里程记录，暂时算不出每公里成本；';
+    // 同期对比：单车也只算这一辆，别把全车数字混进来
+    const cmp = compareWithPrev(range, snap.expense.total, r => snapshotOf(car, r).expense.total);
     // 指定分类时以该分类为主语，直接回答「加油花了多少」
     const text = cat
         ? `${car.name}（${(0, store_1.energyLabel)(car)}）${label}${catsText(cat, snap.expense.total, snap.mileage.increased)}。` +
-            `该车总支出 ¥${total}${snap.mileage.increased > 0 ? `，每公里 ¥${perKm}` : ''}。`
+            `该车总支出 ¥${total}${snap.mileage.increased > 0 ? `，每公里 ¥${perKm}` : ''}。` +
+            `${cmp.text ? cmp.text.trim() : ''}`
         : `${car.name}（${(0, store_1.energyLabel)(car)}）${label}${costPart}` +
             perKmPart +
             `${consumptionPart}，总有效里程 ${snap.mileage.increased} km` +
-            `${categoryText}。`;
+            `${categoryText}。` +
+            `${cmp.text ? cmp.text.trim() : ''}`;
     return {
         isError: false,
         content: [{ type: 'text', text }],
-        structuredContent: Object.assign(Object.assign({ scope: 'car', carName: car.name, energyType: (0, store_1.energyLabel)(car), rangeLabel: label, totalExpense: total, perKm,
+        structuredContent: Object.assign(Object.assign(Object.assign(Object.assign({ scope: 'car', carName: car.name, energyType: (0, store_1.energyLabel)(car), rangeLabel: label, totalExpense: total, perKm,
             perKmExFuel,
             energyCost,
-            energyCostLabel, avgConsumption: consumption.toFixed(2), consumptionUnit: isEv ? 'kWh/100km' : 'L/100km', consumptionMileage: String(consumptionMileage), mileageIncreased: String(snap.mileage.increased), categories: topCategories.map(c => ({
+            energyCostLabel, avgConsumption: consumption.toFixed(2), consumptionUnit: isEv ? 'kWh/100km' : 'L/100km', consumptionMileage: String(consumptionMileage), mileageIncreased: String(snap.mileage.increased) }, cmp.fields), { categories: topCategories.map(c => ({
                 name: c.name,
                 amount: c.amount.toFixed(2),
                 percent: String(c.percent),
                 count: String(c.count)
-            })) }, (cat
+            })) }), (cat
             ? {
                 categoryName: cat.name,
                 categoryAmount: cat.amount.toFixed(2),

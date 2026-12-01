@@ -78,6 +78,16 @@ export function parsePageRange(q: Record<string, string>, now = Date.now()): Pag
   const y = Number(q.year) || cur.getFullYear();
   const m = Math.min(12, Math.max(1, Number(q.month) || cur.getMonth() + 1));
 
+  /**
+   * 区间类型有两个键名，**必须都认**：
+   *   `rangeType` —— 总览页 / 分类页（全车）用
+   *   `range`     —— 统计页 / 分类页（单车）用
+   *
+   * 接口侧就是两套（summaryQuery 用 rangeType、carStatsQuery 用 range），
+   * 之前这里只读 rangeType，导致单车分类查询的区间整段丢失、退回「今年」。
+   */
+  const rt = q.rangeType || q.range || '';
+
   // ① 具体起止日期
   const s = q.start ? new Date(q.start).getTime() : NaN;
   const e = q.end ? new Date(q.end).getTime() : NaN;
@@ -88,18 +98,18 @@ export function parsePageRange(q: Record<string, string>, now = Date.now()): Pag
   }
 
   // ② 全部时间：不过滤
-  if (q.rangeType === 'all') {
+  if (rt === 'all') {
     return { start: 0, end: 0, label: '全部时间' };
   }
 
   // ③ 月
-  if (q.rangeType === 'month') {
+  if (rt === 'month') {
     const start = new Date(y, m - 1, 1).getTime();
     const end = dayEnd(new Date(y, m, 0).getTime());
     return { start, end, label: `${y} 年 ${m} 月` };
   }
 
-  // ④ 年（含 rangeType 缺失时的默认）
+  // ④ 年（含区间类型缺失时的默认）
   const start = new Date(y, 0, 1).getTime();
   const end = dayEnd(new Date(y, 11, 31).getTime());
   return { start, end, label: `${y} 年度` };
