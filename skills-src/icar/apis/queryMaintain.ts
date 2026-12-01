@@ -240,16 +240,17 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
           totalCount: String(cmp.groups.reduce((s, g) => s + g.total, 0)),
           okCount: '',
           items: cmp.groups.map(g => `${g.carName}｜${g.items}`).join('；'),
-          pagePath: `pages/maintain-all/index?focusCars=${encodeURIComponent(focusIds)}`,
-          linkText: '查看这几辆车的保养'
+          pagePath: `pages/maintain-all/index?focusCars=${encodeURIComponent(focusIds)}${itemName ? `&focus=item&name=${encodeURIComponent(itemName)}` : ''}`,
+          linkText: itemName ? `对比${itemName}状态` : '查看这几辆车的保养'
         },
-        // 落保养项目页并聚焦这几辆：页面本来就能按车分组
+        // 落保养项目页并聚焦这几辆；指定了保养项时还要定位到那一条
         handoff: () => ({
-          query: `focusCars=${encodeURIComponent(focusIds)}`,
+          query: `focusCars=${encodeURIComponent(focusIds)}${itemName ? `&focus=item&name=${encodeURIComponent(itemName)}` : ''}`,
           payload: {
             focusCars: focusIds,
             carCount: targets.length,
-            names: targets.map(c => c.name).join('、')
+            names: targets.map(c => c.name).join('、'),
+            ...(itemName ? { focus: 'item', name: itemName } : {})
           }
         })
       };
@@ -525,12 +526,17 @@ export async function queryMaintain(args: Args = {}): Promise<AgentApiResult> {
         .slice(0, 5)
         .map(r => `${r.name}｜${r.remainText}`)
         .join('；'),
-      pagePath: `pages/vehicle-detail/index?id=${car.sourceId}`,
-      linkText: '查看保养进度'
+      pagePath: `pages/maintain-all/index?id=${car.sourceId}${itemName ? `&focus=item&name=${encodeURIComponent(itemName)}` : ''}`,
+      linkText: itemName ? `查看${itemName}状态` : '查看保养进度'
     },
-    // 单车接力 → 这辆车的详情页（有「保养进度」区块），这里是正确的落点
+    /**
+     * 单车接力 → 保养项目页并定位到具体项。
+     *
+     * 之前落 vehicle-detail，页面只有「保养进度」总览，用户问「机油还能跑多少」
+     * 看不到机油那一条——报告里多条「页面只给保养总览没具体数值」都是这个原因。
+     */
     handoff: () => ({
-      query: `id=${encodeURIComponent(car.sourceId)}`,
+      query: `id=${encodeURIComponent(car.sourceId)}${itemName ? `&focus=item&name=${encodeURIComponent(itemName)}` : ''}`,
       payload: {
         carId: car.sourceId,
         carName: car.name,

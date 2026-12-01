@@ -234,3 +234,10 @@
 .expire-text.level-warn {
   color: var(--color-warning);
 }
+
+/* 问到期但所选范围没有数据：也要给明确反馈，不能露出空白卡 */
+.expire-empty {
+  padding: 20rpx 0;
+  font-size: 24rpx;
+  color: var(--color-text-3);
+}

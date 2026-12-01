@@ -393,7 +393,9 @@ Page({
       return {
         type: 'custom',
         start: this.parseDate(startDate),
-        end: this.parseDate(endDate)
+        // end 必须含当天：只取 00:00 会把最后一天的记录全部排除
+        // （「国庆 10/1~10/7」查不到 10/7 的停车费，就是这个原因）
+        end: new Date(this.parseDate(endDate)).setHours(23, 59, 59, 999)
       };
     }
     return { type: 'year', year };

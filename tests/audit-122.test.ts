@@ -168,10 +168,12 @@ describe('页面层：解码与区间', () => {
 });
 
 describe('配置层：声明与实现一致', () => {
-  it('addMaintain 的 landing 页是 vehicle-detail（与 handoff 的 section=maintain 一致）', () => {
+  it('addMaintain 的 landing 页是 records（追问轮要在这里分流选车）', () => {
     const mcp = JSON.parse(read('skills/icar/mcp.json'));
     const a = mcp.apis.find((x: any) => x.name === 'addMaintain');
-    expect(a._meta.ui.pagePath).toBe('pages/vehicle-detail/index');
+    // landing 必须是 records：追问轮 handoff 是 ask=1，由它决定去车辆列表还是记账页。
+    // 上一版改成 vehicle-detail，追问轮绕过分流，直接打开某辆车详情。
+    expect(a._meta.ui.pagePath).toBe('pages/records/index');
   });
 
   it('SKILL 说清了「车名对不上」的两种不同行为', () => {

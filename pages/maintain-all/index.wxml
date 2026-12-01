@@ -4,8 +4,9 @@
   <view wx:if="{{focusHint}}" class="focus-hint">{{focusHint}}</view>
 
   <!-- 保险 / 年检到期：不在保养项里，必须单独展示（问「保险到期」时页面才有内容） -->
-  <view wx:if="{{expiring.length > 0}}" id="expireCard" class="card expire-card">
+  <view wx:if="{{expiring.length > 0 || focusExpire}}" id="expireCard" class="card expire-card">
     <view class="expire-title">保险 / 年检</view>
+    <view wx:if="{{expiring.length === 0}}" class="expire-empty">所选时间范围内没有到期项</view>
     <view wx:for="{{expiring}}" wx:key="index" class="expire-row">
       <text class="expire-car">{{item.carName}}</text>
       <text class="expire-name">{{item.name}}</text>

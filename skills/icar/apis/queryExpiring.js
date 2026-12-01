@@ -126,9 +126,7 @@ async function queryExpiring(args = {}) {
             count: String(rows.length),
             overdueCount: String(overdueCount),
             items: list,
-            pagePath: matched.car
-                ? `pages/vehicle-detail/index?id=${matched.car.sourceId}&section=maintain`
-                : 'pages/maintain-all/index?focus=expire',
+            pagePath: `pages/maintain-all/index?${matched.car ? `id=${matched.car.sourceId}&` : ''}focus=expire&days=${soonDays}`,
             linkText: '查看到期提醒'
         },
         /**
@@ -138,11 +136,12 @@ async function queryExpiring(args = {}) {
          * 看到的却全是保养项目——报告里「页面只显示保养项目」就是这么来的。
          */
         handoff: () => ({
-            query: matched.car ? `id=${encodeURIComponent(matched.car.sourceId)}` : 'focus=expire',
+            query: `${matched.car ? `id=${encodeURIComponent(matched.car.sourceId)}&` : ''}focus=expire&days=${soonDays}`,
             payload: {
                 carId: matched.car ? matched.car.sourceId : '',
                 carName: matched.car ? matched.car.name : '',
                 focus: 'expire',
+                days: soonDays,
                 count: rows.length
             }
         })

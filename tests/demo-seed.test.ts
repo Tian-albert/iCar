@@ -101,7 +101,8 @@ describe('演示数据规格（评测集依赖这些非空能力）', () => {
     const crv = storage.list<Car>('cars').find(c => c.name === '我的 CRV')!;
     const car = crv as Car;
     const items = storage.list<Maintain>('maintains').filter(m => m.carSourceId === car.sourceId);
-    expect(items.length).toBe(2);
+    // v3 种子补齐了评测场景：机油机滤 / 空气滤芯 / 空调滤芯 / 刹车油 / 轮胎
+    expect(items.length).toBe(5);
 
     // findLastHandle 依赖 maintainLogs 关联流水（maintainSourceId → handleSourceId），不能只传 handles
     const logs = storage.list<any>('maintainLogs');
@@ -122,6 +123,36 @@ describe('演示数据规格（评测集依赖这些非空能力）', () => {
     expect(isRemainOverdue(oil.remain.remainMileage, oil.remain.remainDays)).toBe(true);
     expect(air.remain.remainMileage).toBeGreaterThan(0);
     expect(air.remain.remainMileage).toBeLessThanOrEqual(1000);
+  });
+
+  it('国庆期间每天都有支出（「哪天花最多」有数据可查）', () => {
+    const start = new Date(2026, 9, 1).getTime();
+    const end = new Date(2026, 9, 7, 23, 59, 59, 999).getTime();
+    const days = new Set<number>();
+    for (const c of storage.list<any>('costs')) {
+      if (c.deleted || c.costDate < start || c.costDate > end) continue;
+      days.add(new Date(c.costDate).getDate());
+    }
+    // 10/1 ~ 10/7 七天全覆盖
+    expect([...days].sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('每辆车都有 ≥3 个保养项（对比场景有内容可查）', () => {
+    const cars = storage.list<Car>('cars').filter(c => !c.deleted);
+    const items = storage.list<Maintain>('maintains').filter(m => !m.deleted);
+    for (const car of cars) {
+      const own = items.filter(m => m.carSourceId === car.sourceId);
+      expect(own.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('三辆种子车都填了保险 / 年检到期日（到期场景不再空白）', () => {
+    const cars = storage.list<Car>('cars').filter(c => !c.deleted);
+    expect(cars.length).toBe(3);
+    for (const car of cars) {
+      expect(car.insuranceExpire).toBeGreaterThan(0);
+      expect(car.inspectExpire).toBeGreaterThan(0);
+    }
   });
 
   it('支出 ≥8 笔、覆盖 ≥4 个预设类别、跨多个月段', () => {

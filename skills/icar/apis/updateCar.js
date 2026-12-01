@@ -31,8 +31,16 @@ async function updateCar(args = {}) {
     if (!car) {
         const names = (0, store_1.listCarNames)(cars, args.carName);
         const askHandoff = () => ({
-            query: 'rangeType=all',
-            payload: { carCount: cars.length, question: 'which-car', names }
+            // landing 是 vehicle-detail，必须用 ask=1 让它转去车辆列表，
+            // 不能传 rangeType=all（详情页不认这个，会变成空详情）
+            query: 'ask=1',
+            payload: {
+                carCount: cars.length,
+                question: 'which-car',
+                names,
+                carName: (args.carName || '').trim(),
+                action: 'update-car'
+            }
         });
         if (reason === 'ambiguous') {
             return {

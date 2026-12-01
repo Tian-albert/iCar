@@ -1,5 +1,11 @@
 <page-meta page-style="{{pageStyle}}" />
 <view class="page">
+  <!-- AI 查到的答案：直接展示，不再让用户在通用列表里自己找 -->
+  <view wx:if="{{agentAnswer}}" class="card agent-answer">
+    <view class="agent-q">{{agentQuestion}}</view>
+    <view class="agent-a">{{agentAnswer}}</view>
+  </view>
+
   <!--
     折叠式：默认全部收起，点标题展开。
     wx:key 用 "组序号-项序号" 而不是下标或问题文本 ——

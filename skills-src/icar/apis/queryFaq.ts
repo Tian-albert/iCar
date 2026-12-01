@@ -84,13 +84,26 @@ export async function queryFaq(args: Args = {}): Promise<AgentApiResult> {
       matched: hit ? item.q : '',
       answer: hit ? item.a : '',
       topics: FAQ.map(f => f.q).join('、'),
-      pagePath: 'pages/faq/index',
-      linkText: '查看常见问题'
+      pagePath: hit ? `pages/faq/index?focus=${item.key}` : 'pages/faq/index',
+      linkText: hit ? '查看这条说明' : '查看常见问题'
     },
-    // 页面上还有更多条目，接力到「常见问题」页
+    /**
+     * 接力要带上**具体答案**，不能只落一个通用列表页。
+     *
+     * 报告里「问换手机数据会不会丢，打开的是常见问题列表」「导出备份打开
+     * 常见问题页」——文字回答明明是对的，页面却没承接住。把命中的问题与
+     * 答案一起送过去，页面顶部直接展示，用户不用在列表里再找一遍。
+     */
     handoff: () => ({
-      query: '',
-      payload: { matched: hit ? item.q : '', topics: FAQ.length }
+      query: hit
+        ? `focus=${item.key}&q=${encodeURIComponent(item.q)}&a=${encodeURIComponent(item.a)}`
+        : '',
+      payload: {
+        matched: hit ? item.q : '',
+        answer: hit ? item.a : '',
+        topics: FAQ.length,
+        focus: hit ? item.key : ''
+      }
     })
   };
 }

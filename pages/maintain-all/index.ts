@@ -44,8 +44,10 @@ Page({
     focusKey: '',
     /** 接力定位提示：只看某车 / 没有这一项时的说明 */
     focusHint: '',
-    /** 保险 / 年检到期（60 天内或已过期） */
-    expiring: [] as Array<{ carName: string; name: string; text: string; level: string }>
+    /** 保险 / 年检到期（天数由接力参数决定） */
+    expiring: [] as Array<{ carName: string; name: string; text: string; level: string }>,
+    /** 本次接力是问「到期」——即使没有到期项也要展示到期卡 */
+    focusExpire: false
   },
 
   onLoad(options: Record<string, string>) {
@@ -63,6 +65,8 @@ Page({
       : [];
     // focus=expire：问「保险年检什么时候到期」时，页面要滚到到期卡而不是保养列表
     (this as any)._focusExpire = q.focus === 'expire';
+    // 用户问「90 天内」就不能只显示 60 天；不传时默认 60
+    (this as any)._focusDays = Math.min(365, Math.max(1, Number(q.days) || 60));
   },
 
   onShow() {
@@ -169,8 +173,11 @@ Page({
      * 不在保养项里，必须单独从车辆档案读。只显示 60 天内到期或已过期的。
      */
     const DAY = 86400000;
+    const focusDays = Number((this as any)._focusDays) || 60;
     const expiring: Array<{ carName: string; name: string; text: string; level: string }> = [];
-    for (const car of cars) {
+    // 指定了车就只看这辆车的到期项，不能把别的车混进来
+    const expireCars = focusCar ? cars.filter(c => c.sourceId === focusCar) : cars;
+    for (const car of expireCars) {
       const items: Array<[string, number | undefined]> = [
         ['保险', car.insuranceExpire],
         ['年检', car.inspectExpire]
@@ -178,7 +185,7 @@ Page({
       for (const [name, ts] of items) {
         if (!ts) continue;
         const diff = Math.ceil((ts - today) / DAY);
-        if (diff > 60) continue;
+        if (diff > focusDays) continue;
         const d = new Date(ts);
         const ymd = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
         expiring.push({
@@ -191,7 +198,7 @@ Page({
     }
 
     // 接力进入默认「全部」：与回答口径一致（回答里会提到正常项）
-    const fromAgent = !!(focusCar || focusName);
+    const fromAgent = !!(focusCar || focusName || focusCars.length || (this as any)._focusExpire);
     this.setData({
       groups: viewGroups,
       pendingTotal,
@@ -200,15 +207,16 @@ Page({
       focusKey,
       focusHint,
       expiring,
+      focusExpire: !!(this as any)._focusExpire,
       ...(fromAgent || anchor ? { filter: 'all' } : {})
     });
 
-    if (anchor) {
-      const scroll = () => (wx as any).pageScrollTo({ selector: `#${anchor}`, duration: 300, offsetTop: -12 });
-      (wx as any).nextTick ? (wx as any).nextTick(scroll) : setTimeout(scroll, 60);
-    } else if ((this as any)._focusExpire) {
-      // 保险/年检到期卡：问到期就得先看到到期
+    if ((this as any)._focusExpire) {
+      // 问「到期」就优先看到期卡，哪怕同时还带了 itemName
       const scroll = () => (wx as any).pageScrollTo({ selector: '#expireCard', duration: 300, offsetTop: -12 });
+      (wx as any).nextTick ? (wx as any).nextTick(scroll) : setTimeout(scroll, 60);
+    } else if (anchor) {
+      const scroll = () => (wx as any).pageScrollTo({ selector: `#${anchor}`, duration: 300, offsetTop: -12 });
       (wx as any).nextTick ? (wx as any).nextTick(scroll) : setTimeout(scroll, 60);
     }
   },

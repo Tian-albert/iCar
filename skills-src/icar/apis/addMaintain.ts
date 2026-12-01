@@ -62,7 +62,13 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
     const names = listCarNames(cars, args.carName);
     const askHandoff = () => ({
       query: 'ask=1',
-      payload: { carCount: cars.length, question: 'which-car', names }
+      payload: {
+        carCount: cars.length,
+        question: 'which-car',
+        names,
+        carName: (args.carName || '').trim(),
+        tab: 'maintain'
+      }
     });
     if (reason === 'ambiguous') {
       return {
@@ -303,15 +309,14 @@ export async function addMaintain(args: Args = {}): Promise<AgentApiResult> {
       amount: amountSaved.toFixed(2),
       remainText,
       cycleText: target.cycleMileages ? `每 ${target.cycleMileages} km` : '',
-      // 记完保养 → 落**这辆车的详情页保养区块**：
-      // 用户此刻要确认的是「这一项重置后还剩多少」，保养进度区块就在那里。
-      // 落「全部记录」会看到一堆流水，看不到保养剩余量。
-      pagePath: `pages/vehicle-detail/index?id=${car.sourceId}&section=maintain`,
-      linkText: '查看保养进度'
+      // 记完保养 → 落这辆车的「保养」记录 Tab：用户能立刻看到刚记的那一条。
+      // 剩余量已在正文回答，页面不再落到看不到执行记录的详情页。
+      pagePath: `pages/records/index?id=${car.sourceId}&tab=maintain&new=1`,
+      linkText: '查看保养记录'
     },
-    // 页面接力：这辆车的保养进度区块
+    // 页面接力：这辆车的「保养」记录 Tab，new=1 让页面滚到最新一条
     handoff: () => ({
-      query: `id=${encodeURIComponent(car.sourceId)}&section=maintain`,
+      query: `id=${encodeURIComponent(car.sourceId)}&tab=maintain&new=1`,
       payload: {
         carId: car.sourceId,
         tab: 'maintain',

@@ -77,14 +77,37 @@ Page({
      *   new=1            → 刚记完一笔：停在对应 Tab 并滚到最新一条
      */
     if (q.ask === '1') {
-      // 用户已经说了是哪辆车（车名匹配上了）→ 直接进记账页
-      const askedCar = q.carId ? safeDecode(q.carId) : '';
+      /**
+       * 用户已经说了是哪辆车 → 直接进记账页，别再让他选一遍。
+       *
+       * 车 id 有两个来源：
+       *   ① payload 的 carId（精确）
+       *   ② payload 的 carName（写接口的追问分支只传了车名，需要反查）
+       *
+       * 之前只认 carId，导致「我想给 CRV 记加油」追问后仍落到车辆列表。
+       */
+      let askedCar = q.carId ? safeDecode(q.carId) : '';
+      const nameHint = q.carName ? safeDecode(q.carName) : '';
+      if (!askedCar && nameHint) {
+        const cars = listCars(getStorage()).filter(c => !c.deleted);
+        const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+        const exact = cars.filter(c => norm(c.name) === norm(nameHint));
+        const fuzzy = cars.filter(c => norm(c.name).includes(norm(nameHint)) || norm(nameHint).includes(norm(c.name)));
+        // 只有唯一命中才认；多辆就让用户选，不能静默挑第一辆
+        const hit = exact.length === 1 ? exact[0] : fuzzy.length === 1 ? fuzzy[0] : null;
+        if (hit) askedCar = hit.sourceId;
+      }
       if (askedCar) {
-        const tab = q.tab && ['cost', 'fuel', 'maintain'].includes(q.tab) ? q.tab : 'cost';
-        wx.redirectTo({ url: `/pages/entry/index?carId=${askedCar}&tab=${tab}` });
+        const tab = q.tab && ['cost', 'fuel', 'maintain', 'repair'].includes(q.tab) ? q.tab : 'cost';
+        wx.redirectTo({ url: `/pages/entry/index?carId=${encodeURIComponent(askedCar)}&tab=${tab}` });
         return;
       }
       wx.switchTab({ url: '/pages/index/index' });
+      return;
+    }
+    // 兼容旧版 addMaintain 的接力（section=maintain）：统一转到记录页的保养 Tab
+    if (q.section === 'maintain' && q.id) {
+      wx.redirectTo({ url: `/pages/records/index?id=${encodeURIComponent(safeDecode(q.id))}&tab=maintain&new=1` });
       return;
     }
     if (q.go === 'maintain-manage' && q.id) {

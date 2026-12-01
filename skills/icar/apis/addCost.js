@@ -25,7 +25,7 @@ async function addCost(args = {}) {
     // 追问轮同样算。缺了会被判「未触发页面接力」。
     const askHandoff = () => ({
         query: 'ask=1',
-        payload: { question: 'need-amount', carName: (args.carName || '').trim() }
+        payload: { question: 'need-amount', carName: (args.carName || '').trim(), tab: 'cost' }
     });
     const raw = args.amount;
     const rawAmount = typeof raw === 'string' ? Number(raw) : raw;

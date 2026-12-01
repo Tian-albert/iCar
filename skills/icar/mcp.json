@@ -375,10 +375,10 @@
     },
     {
       "name": "addMaintain",
-      "description": "记一次保养并重置该项周期。必须知道哪辆车与哪一项；保养项不存在时引导用户去「保养项管理」添加，不要凭空创建。金额选填。",
+      "description": "记一次保养并重置该项周期。必须知道哪辆车与哪一项；保养项不存在时引导到「保养项管理」添加，不要凭空创建。金额选填。成功后落到这辆车的保养记录。",
       "_meta": {
         "ui": {
-          "pagePath": "pages/vehicle-detail/index"
+          "pagePath": "pages/records/index"
         }
       },
       "inputSchema": {

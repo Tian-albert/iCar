@@ -37,7 +37,7 @@ export async function updateCar(args: Args = {}): Promise<AgentApiResult> {
     return {
       isError: true,
       content: [{ type: 'text', text: '用户还没有添加车辆，没有可修改的对象。请引导先在「车辆」页添加车辆。' }],
-      handoff: () => ({ query: 'rangeType=all', payload: { carCount: 0 } })
+      handoff: () => ({ query: 'ask=1', payload: { question: 'no-car', action: 'add-car' } })
     };
   }
 
@@ -45,8 +45,16 @@ export async function updateCar(args: Args = {}): Promise<AgentApiResult> {
   if (!car) {
     const names = listCarNames(cars, args.carName);
     const askHandoff = () => ({
-      query: 'rangeType=all',
-      payload: { carCount: cars.length, question: 'which-car', names }
+      // landing 是 vehicle-detail，必须用 ask=1 让它转去车辆列表，
+      // 不能传旧的区间参数（详情页不认，会变成空详情）
+      query: 'ask=1',
+      payload: {
+        carCount: cars.length,
+        question: 'which-car',
+        names,
+        carName: (args.carName || '').trim(),
+        action: 'update-car'
+      }
     });
     if (reason === 'ambiguous') {
       return {

@@ -29,7 +29,7 @@ import { serviceError } from './service-error';
  * **改动种子数据（车名 / 车辆数量 / 保养项 / 分类）时必须 +1**——
  * 否则旧环境里的演示数据不会刷新，车名会对不上。
  */
-export const DEMO_DATA_VERSION = 2;
+export const DEMO_DATA_VERSION = 3;
 
 /** 小程序运行环境（与 wx.getAccountInfoSync().miniProgram.envVersion 对齐） */
 export type MiniEnv = 'develop' | 'trial' | 'release';
@@ -279,6 +279,18 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
     icon: '🚐'
   });
 
+  /**
+   * 保险 / 年检到期日：让「最近有什么到期」「90 天内保险年检」有真实数据。
+   *
+   * createCar 不写这两个字段，之前种子车的到期日一直是空的，
+   * 于是 expiring 永远为空，页面只显示保养项目。
+   */
+  const DAY = 86400000;
+  const expireIn = (days: number) => Date.now() + days * DAY;
+  storage.update('cars', { ...crv, insuranceExpire: expireIn(30), inspectExpire: expireIn(90) });
+  storage.update('cars', { ...p7, insuranceExpire: expireIn(20), inspectExpire: expireIn(45) });
+  storage.update('cars', { ...tang, insuranceExpire: expireIn(-10), inspectExpire: expireIn(120) });
+
   // ---------- 加油：燃油车 10 次（跨 6,500 km，8 次加满串成有效区间） ----------
   const crvRefuels: Array<[number, number, boolean, boolean]> = [
     // [几天前, 里程, 是否加满, 是否油量低]
@@ -290,7 +302,7 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
     [150, 12600, true, false],
     [120, 13300, true, false],
     [90, 14000, true, false],
-    [60, 14700, true, false],
+    [50, 15000, true, false],
     [8, 15600, true, false]
   ];
   crvRefuels.forEach(([days, mileage, isFull, isLowFuel]) => {
@@ -305,6 +317,19 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
       isLowFuel,
       remark: isLowFuel ? '跑到亮灯才加' : ''
     });
+  });
+
+  // 国庆自驾的加油：**固定日期**，不能靠 daysAgo(60)（会随评测日期漂移）
+  saveRefuel(storage, {
+    carSourceId: crv.sourceId,
+    fuelDate: new Date(2026, 9, 2, 12, 0, 0, 0).getTime(),
+    makeMileages: 14700,
+    unitPrice: 7.62,
+    volume: 55,
+    actualPayAmount: null,
+    isFull: true,
+    isLowFuel: false,
+    remark: '国庆自驾'
   });
 
   // ---------- 充电：纯电车 4 次充满（跨 1,700 km，电耗 ≈ 15 kWh/100km） ----------
@@ -415,11 +440,81 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
     remark: ''
   });
 
+  // 唐 DM-i 的刹车油：只有周期、没有执行记录，剩余量按建档里程起算
   addMaintain(storage, tang.sourceId, {
     name: '刹车油',
     cycleMileages: 40000,
     timeUnit: '',
     timeValue: 0
+  });
+
+  /**
+   * 补齐评测场景需要的保养项与执行记录。
+   *
+   * 之前每辆车只有 1~2 项，导致：
+   *   「空气滤芯和机油谁先到期」→ 没有可对比的两项
+   *   「剩余三辆车保养项」→ 唐 DM-i 无记录，被误判「全部无需处理」
+   *   「轮胎该换了吗」→ 该车没配轮胎，只能回「没有这一项」
+   * 现在让每辆车都有 3~5 项，且至少有一项超期 / 一项临近，数据才有内容可查。
+   */
+  // CRV：空调滤芯（正常）+ 刹车油（正常）+ 轮胎（临近，双周期）
+  const crvAc = addMaintain(storage, crv.sourceId, {
+    name: '空调滤芯', cycleMileages: 15000, timeUnit: '', timeValue: 0
+  });
+  const crvBrake = addMaintain(storage, crv.sourceId, {
+    name: '刹车油', cycleMileages: 30000, timeUnit: '', timeValue: 0
+  });
+  const crvTire = addMaintain(storage, crv.sourceId, {
+    name: '轮胎', cycleMileages: 50000, timeUnit: 'year', timeValue: 5
+  });
+  // 空调滤芯：15,600 - 8,000 = 7,600 用量 → 剩余 7,400（正常）
+  saveMaintainHandle(storage, {
+    carSourceId: crv.sourceId, maintainSourceIds: [crvAc.sourceId],
+    makeDate: daysAgo(300), makeMileages: 8000, amount: 180, remark: ''
+  });
+  // 刹车油：15,600 - 12,000 = 3,600 用量 → 剩余 26,400（正常）
+  saveMaintainHandle(storage, {
+    carSourceId: crv.sourceId, maintainSourceIds: [crvBrake.sourceId],
+    makeDate: daysAgo(220), makeMileages: 12000, amount: 260, remark: ''
+  });
+  // 轮胎：行驶 12,000 km + 时间 4 年（initDate 是 700 天前）→ 临近
+  saveMaintainHandle(storage, {
+    carSourceId: crv.sourceId, maintainSourceIds: [crvTire.sourceId],
+    makeDate: daysAgo(365), makeMileages: 3600, amount: 0, remark: '四条轮胎换位检查'
+  });
+
+  // P7：刹车油 + 轮胎（纯电车同样有，且各有执行记录）
+  const p7Brake = addMaintain(storage, p7.sourceId, {
+    name: '刹车油', cycleMileages: 40000, timeUnit: '', timeValue: 0
+  });
+  const p7Tire = addMaintain(storage, p7.sourceId, {
+    name: '轮胎', cycleMileages: 50000, timeUnit: 'year', timeValue: 5
+  });
+  saveMaintainHandle(storage, {
+    carSourceId: p7.sourceId, maintainSourceIds: [p7Brake.sourceId],
+    makeDate: daysAgo(400), makeMileages: 16000, amount: 300, remark: ''
+  });
+  saveMaintainHandle(storage, {
+    carSourceId: p7.sourceId, maintainSourceIds: [p7Tire.sourceId],
+    makeDate: daysAgo(300), makeMileages: 18500, amount: 0, remark: ''
+  });
+
+  // 唐 DM-i：补机油机滤（临近）+ 空气滤芯（临近），不再「全部正常」
+  const tangOil = addMaintain(storage, tang.sourceId, {
+    name: '机油机滤', cycleMileages: 5000, timeUnit: '', timeValue: 0
+  });
+  const tangAir = addMaintain(storage, tang.sourceId, {
+    name: '空气滤芯', cycleMileages: 10000, timeUnit: '', timeValue: 0
+  });
+  // 12,300 - 9,000 = 3,300 用量 → 剩余 1,700（临近，不再「全部正常」）
+  saveMaintainHandle(storage, {
+    carSourceId: tang.sourceId, maintainSourceIds: [tangOil.sourceId],
+    makeDate: daysAgo(150), makeMileages: 9000, amount: 420, remark: ''
+  });
+  // 12,300 - 4,000 = 8,300 用量 → 剩余 1,700（临近）
+  saveMaintainHandle(storage, {
+    carSourceId: tang.sourceId, maintainSourceIds: [tangAir.sourceId],
+    makeDate: daysAgo(300), makeMileages: 4000, amount: 160, remark: ''
   });
 
   // ---------- 日常支出：4 个预设类别，覆盖本月 / 上月 / 更早 / 去年 ----------
@@ -439,6 +534,22 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: toll, amount: 80, costDate: atMonth(-1, 12), remark: '回老家' });
   saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: wash, amount: 30, costDate: atMonth(-1, 18), remark: '' });
   saveCost(storage, { carSourceId: tang.sourceId, categorySourceId: parking, amount: 10, costDate: atMonth(-1, 25), remark: '' });
+
+  /**
+   * 国庆出行（2026-10-01 ~ 10-07）：每天都有支出，才能回答「哪天花得最多」。
+   *
+   * 之前只有一笔 60 天前的加油（碰巧落在 10/2），其余 6 天全空——
+   * 评测说「国庆期间没有数据 / 页面显示该时段无记录」。
+   * 现在补上高速、停车、洗车等多类支出，7 天都有真实记录。
+   */
+  const nationalDay = (day: number) => new Date(2026, 9, day, 12, 0, 0, 0).getTime();
+  saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: toll, amount: 120, costDate: nationalDay(1), remark: '国庆自驾出发' });
+  // 10/2 的加油由上方 crvRefuels 的 60 天前那笔覆盖（55L × 7.62 = ¥419.10）
+  saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: parking, amount: 50, costDate: nationalDay(3), remark: '景区停车' });
+  saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: wash, amount: 80, costDate: nationalDay(4), remark: '出行前洗车' });
+  saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: toll, amount: 150, costDate: nationalDay(5), remark: '返程高速' });
+  saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: parking, amount: 60, costDate: nationalDay(6), remark: '商场停车' });
+  saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: parking, amount: 30, costDate: nationalDay(7), remark: '酒店停车' });
 
   // 更早（今年内）
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: parking, amount: 18, costDate: atMonth(-2, 8), remark: '' });

@@ -6,6 +6,8 @@
 //
 // 内容原则：给**具体操作路径**，不写「请联系客服」这种废话。
 import { FEEDBACK_EMAIL } from '../../utils/app-config';
+import { resolveAgentParams } from '../../utils/agent-handoff';
+import { applyPageSkin } from '../../utils/skin';
 
 interface FaqItem {
   q: string;
@@ -77,7 +79,20 @@ Page({
   data: {
     groups: FAQ_GROUPS,
     /** 当前展开项，格式「组序号-项序号」，'' 表示全部收起 */
-    openKey: ''
+    openKey: '',
+    /** AI 接力带来的具体问题与答案（有则在顶部直接展示，不让用户去列表里找） */
+    agentQuestion: '',
+    agentAnswer: ''
+  },
+
+  onLoad(options: Record<string, string>) {
+    applyPageSkin(this);
+    const { params: q } = resolveAgentParams(this, options);
+    const question = q.q || q.matched || '';
+    const answer = q.a || q.answer || '';
+    if (answer) {
+      this.setData({ agentQuestion: question, agentAnswer: answer });
+    }
   },
 
   /** 点标题展开/收起；再点同一条则收起 */

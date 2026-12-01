@@ -104,6 +104,16 @@ Page({
     // 三层兜底：URL → handoff.query → handoff.payload（query 不保证送达）
     const { params: q, fromAgent } = resolveAgentParams(this, options);
 
+    /**
+     * 写操作的追问轮也可能落这里（mcp 一个接口只能声明一个 landing 页）。
+     * 没有确定车辆时不能停在详情页——否则用户看到的是空详情或上一辆车的残留。
+     * `ask=1` → 回「我的车辆」让用户选。
+     */
+    if (q.ask === '1') {
+      wx.switchTab({ url: '/pages/index/index' });
+      return;
+    }
+
     // 加车/改名/改里程后落到详情页：先说一句「刚做了什么」，
     // 否则用户看到普通详情页会以为「刚才那步没生效」
     const intent = q.intent || '';

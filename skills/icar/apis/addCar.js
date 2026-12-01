@@ -15,7 +15,7 @@ async function addCar(args = {}) {
                     text: '缺少车辆名称。请先问用户「这辆车叫什么」（比如「我的 CRV」），拿到名称后再调用，不要自己编一个。'
                 }
             ],
-            handoff: () => ({ query: 'rangeType=all', payload: { question: 'car-name' } })
+            handoff: () => ({ query: 'ask=1', payload: { question: 'car-name', action: 'add-car' } })
         };
     }
     const cars = (0, store_1.readCars)();
@@ -29,7 +29,7 @@ async function addCar(args = {}) {
                     text: `已经有一辆叫「${name}」的车了。请让用户换个名字（比如加上年份或车主），不要重名。`
                 }
             ],
-            handoff: () => ({ query: 'rangeType=all', payload: { question: 'duplicate-name', name } })
+            handoff: () => ({ query: 'ask=1', payload: { question: 'duplicate-name', name, action: 'add-car' } })
         };
     }
     const energyType = args.energyType === 'ev' || args.energyType === 'hybrid' ? args.energyType : 'fuel';

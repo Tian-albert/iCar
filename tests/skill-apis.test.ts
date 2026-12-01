@@ -686,7 +686,9 @@ describe('页面接力（handoff）——评测「页面有效性」依赖它', 
     // 例外：记保养要看的是「这一项重置后还剩多少」，保养进度区块在车辆详情页。
     // 落记录页只会看到一堆流水，看不到剩余量（mcp 声明曾与 handoff 不一致，
     // 平台按声明打开记录页，section=maintain 被丢弃）。
-    expect(pathOf('addMaintain')).toBe('pages/vehicle-detail/index');
+    // addMaintain 的追问轮需要 records 分流（ask=1 → 选车 / 记账页），
+    // 成功轮落 records 的保养 Tab，能看到刚记的那条
+    expect(pathOf('addMaintain')).toBe('pages/records/index');
   });
 
   it('每个接口的返回值都带 handoff，且 payload 有效', async () => {
@@ -1348,12 +1350,13 @@ describe('写操作的落点分流：追问 → 车辆列表，成功 → 该车
     expect(query).toContain('new=1');
   });
 
-  it('addMaintain 成功：落该车详情页的保养区块', async () => {
+  it('addMaintain 成功：落该车的保养记录 Tab（能看到刚记的那条）', async () => {
     const { addMaintain } = loadApis();
     const res = await addMaintain({ maintainName: '机油机滤', mileage: 16200, carName: '我的 CRV' });
     const { query } = res.handoff({ result: res } as any);
-    // 用户此刻要确认「这一项还剩多少」，保养进度区块就在详情页
-    expect(query).toContain('section=maintain');
+    // 详情页只显示保养进度、看不到执行记录；记录页的保养 Tab 能看到刚记的那条
+    expect(query).toContain('tab=maintain');
+    expect(query).toContain('new=1');
     expect(query).toContain('id=');
   });
 
@@ -1626,11 +1629,12 @@ describe('第七轮修复：车多不再刷屏 + 多车对比 + 保养项定位'
     expect(res.structuredContent.pagePath).toContain('cat=');
   });
 
-  it('addMaintain 落该车详情页的保养区块', async () => {
+  it('addMaintain 落该车的保养记录 Tab', async () => {
     const { addMaintain } = loadApis();
     const res = await addMaintain({ maintainName: '机油机滤', mileage: 16200, carName: '我的 CRV' });
     const { query } = res.handoff({ result: res } as any);
-    expect(query).toContain('section=maintain');
+    expect(query).toContain('tab=maintain');
+    expect(query).toContain('new=1');
   });
 });
 

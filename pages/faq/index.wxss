@@ -78,3 +78,21 @@
   color: var(--color-primary);
   font-weight: 600;
 }
+
+/* AI 接力带来的答案：顶部直接展示，不用在通用列表里找 */
+.agent-answer {
+  margin-bottom: 24rpx;
+  border-left: 6rpx solid var(--color-primary);
+  background: var(--color-primary-light);
+}
+.agent-q {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-1);
+  margin-bottom: 12rpx;
+}
+.agent-a {
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: var(--color-text-2);
+}

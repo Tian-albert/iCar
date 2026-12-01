@@ -95,7 +95,7 @@ export async function addRefuel(args: Args = {}): Promise<AgentApiResult> {
    */
   const askHandoff = () => ({
     query: 'ask=1',
-    payload: { question: 'need-amount', carName: (args.carName || '').trim() }
+    payload: { question: 'need-amount', carName: (args.carName || '').trim(), tab: 'fuel' }
   });
 
   // ---- 校验：体积必须有；单价与金额至少有一个，且不能是 0 ----

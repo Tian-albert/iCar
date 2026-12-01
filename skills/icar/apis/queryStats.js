@@ -132,6 +132,45 @@ function compareWithPrev(range, currentTotal, totalOf) {
         }
     };
 }
+/**
+ * 同一作用域的「全年平均每公里成本（不含能耗）」。
+ *
+ * 「去掉油费以后每公里多少，比全年平均高还是低」这类问法，
+ * 此前接口只给当前区间数字、没有全年基线，模型只能再查一次。
+ */
+function annualExFuelPerKm(cars, year) {
+    const range = { type: 'year', year };
+    let spend = 0;
+    let mileage = 0;
+    for (const car of cars) {
+        const s = snapshotOf(car, range);
+        spend += Math.max(0, s.expense.total - s.fuel.totalCost - s.electricity.totalCost);
+        mileage += s.mileage.increased;
+    }
+    return mileage > 0 ? spend / mileage : 0;
+}
+/** 当前区间的不含能耗每公里成本，与全年平均的对比文案 */
+function compareExFuelWithAnnual(range, currentPerKmExFuel, annualPerKm, year) {
+    if (annualPerKm <= 0 || currentPerKmExFuel <= 0)
+        return { text: '', fields: {} };
+    if (range.type === 'year' && range.year === year) {
+        return {
+            text: ' 这就是全年平均，持平。',
+            fields: { annualAvgPerKmExFuel: annualPerKm.toFixed(3), exFuelVsAnnual: '持平' }
+        };
+    }
+    const delta = currentPerKmExFuel - annualPerKm;
+    const pct = (delta / annualPerKm) * 100;
+    const word = Math.abs(delta) < 0.0005 ? '持平' : delta > 0 ? '高' : '低';
+    return {
+        text: ` 全年平均（不含能耗）¥${annualPerKm.toFixed(3)}/km，当前${word === '持平' ? '持平' : `${word} ${Math.abs(pct).toFixed(1)}%`}。`,
+        fields: {
+            annualAvgPerKmExFuel: annualPerKm.toFixed(3),
+            exFuelVsAnnual: word,
+            exFuelVsAnnualPct: pct.toFixed(1)
+        }
+    };
+}
 function summaryQuery(range) {
     if (range.type === 'all')
         return 'rangeType=all';
@@ -332,6 +371,9 @@ async function queryStats(args = {}) {
             const prevRows = cars.map(car => snapshotOf(car, r));
             return prevRows.reduce((s, x) => s + x.expense.total, 0);
         });
+        // 不含能耗的每公里成本，与同一作用域的全年平均比
+        const annualPerKm = annualExFuelPerKm(cars, now.getFullYear());
+        const exCmp = compareExFuelWithAnnual(range, perKmExFuel, annualPerKm, now.getFullYear());
         const text = cat
             ? nameMissNote +
                 `${cars.length} 辆车 ${label}${catText}` +
@@ -342,11 +384,12 @@ async function queryStats(args = {}) {
                 `${cars.length} 辆车 ${label}：${perKmPart}。` +
                 `各车明细：${breakdownText}${restCount > 0 ? ` 等 ${ranked.length} 辆` : ''}。` +
                 `${cmp.text ? cmp.text.trim() : ''}` +
+                `${exCmp.text ? exCmp.text.trim() : ''}` +
                 `需要看某一辆的完整统计，告诉我车名即可。`;
         return {
             isError: false,
             content: [{ type: 'text', text }],
-            structuredContent: Object.assign(Object.assign(Object.assign({ scope: 'all', carCount: String(cars.length), rangeLabel: label, totalExpense: total.toFixed(2), perKm: perKm.toFixed(3), perKmExFuel: perKmExFuel.toFixed(3), mileageIncreased: String(mileage), breakdown: breakdownText }, cmp.fields), (cat
+            structuredContent: Object.assign(Object.assign(Object.assign(Object.assign({ scope: 'all', carCount: String(cars.length), rangeLabel: label, totalExpense: total.toFixed(2), perKm: perKm.toFixed(3), perKmExFuel: perKmExFuel.toFixed(3), mileageIncreased: String(mileage), breakdown: breakdownText }, cmp.fields), exCmp.fields), (cat
                 ? {
                     categoryName: cat.name,
                     categoryAmount: cat.amount.toFixed(2),
@@ -430,6 +473,9 @@ async function queryStats(args = {}) {
         : '区间内没有里程记录，暂时算不出每公里成本；';
     // 同期对比：单车也只算这一辆，别把全车数字混进来
     const cmp = compareWithPrev(range, snap.expense.total, r => snapshotOf(car, r).expense.total);
+    // 不含能耗的每公里成本 vs 这辆车的全年平均
+    const annualPerKm = annualExFuelPerKm([car], now.getFullYear());
+    const exCmp = compareExFuelWithAnnual(range, Number(perKmExFuel), annualPerKm, now.getFullYear());
     // 指定分类时以该分类为主语，直接回答「加油花了多少」
     const text = cat
         ? `${car.name}（${(0, store_1.energyLabel)(car)}）${label}${catsText(cat, snap.expense.total, snap.mileage.increased)}。` +
@@ -439,14 +485,15 @@ async function queryStats(args = {}) {
             perKmPart +
             `${consumptionPart}，总有效里程 ${snap.mileage.increased} km` +
             `${categoryText}。` +
-            `${cmp.text ? cmp.text.trim() : ''}`;
+            `${cmp.text ? cmp.text.trim() : ''}` +
+            `${exCmp.text ? exCmp.text.trim() : ''}`;
     return {
         isError: false,
         content: [{ type: 'text', text }],
-        structuredContent: Object.assign(Object.assign(Object.assign(Object.assign({ scope: 'car', carName: car.name, energyType: (0, store_1.energyLabel)(car), rangeLabel: label, totalExpense: total, perKm,
+        structuredContent: Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({ scope: 'car', carName: car.name, energyType: (0, store_1.energyLabel)(car), rangeLabel: label, totalExpense: total, perKm,
             perKmExFuel,
             energyCost,
-            energyCostLabel, avgConsumption: consumption.toFixed(2), consumptionUnit: isEv ? 'kWh/100km' : 'L/100km', consumptionMileage: String(consumptionMileage), mileageIncreased: String(snap.mileage.increased) }, cmp.fields), { categories: topCategories.map(c => ({
+            energyCostLabel, avgConsumption: consumption.toFixed(2), consumptionUnit: isEv ? 'kWh/100km' : 'L/100km', consumptionMileage: String(consumptionMileage), mileageIncreased: String(snap.mileage.increased) }, cmp.fields), exCmp.fields), { categories: topCategories.map(c => ({
                 name: c.name,
                 amount: c.amount.toFixed(2),
                 percent: String(c.percent),
