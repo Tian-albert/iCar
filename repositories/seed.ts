@@ -29,7 +29,9 @@ const SPEND_PRESETS: Array<Pick<Category, 'name' | 'icon' | 'presetType'>> = [
   { name: '停车', icon: 'p', presetType: '' },
   { name: '高速', icon: 'toll', presetType: '' },
   { name: '保险', icon: 'shield', presetType: '' },
-  { name: '洗车', icon: 'wash', presetType: '' }
+  { name: '洗车', icon: 'wash', presetType: '' },
+  // 兜底类别：行车记录仪、数码配件、临时开销等没有专属类别的支出
+  { name: '杂费', icon: 'ticket', presetType: '' }
 ];
 
 /**

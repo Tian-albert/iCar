@@ -165,7 +165,7 @@ describe('③ 内联色值集中在 utils/tokens', () => {
 });
 
 describe('④ 测试数据 sortOrder 与 seed 一致', () => {
-  it('支出预设 0-3、系统预设 100-103、自定义接在 4', () => {
+  it('支出预设 0-4、系统预设 100-103、自定义接在 5', () => {
     const data = JSON.parse(fsx.readFileSync('test-data/icar-test-fuel.json', 'utf-8'));
     const rows = data.data.categories as Array<{ name: string; sortOrder: number }>;
     const order = (n: string) => rows.find(r => r.name === n)!.sortOrder;
@@ -174,7 +174,8 @@ describe('④ 测试数据 sortOrder 与 seed 一致', () => {
     expect(order('高速')).toBe(1);
     expect(order('保险')).toBe(2);
     expect(order('洗车')).toBe(3);
-    expect(order('改装')).toBe(4);
+    expect(order('杂费')).toBe(4);
+    expect(order('改装')).toBe(5);
     expect(order('加油')).toBe(100);
     expect(order('维修')).toBe(103);
   });

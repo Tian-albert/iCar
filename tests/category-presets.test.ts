@@ -72,9 +72,9 @@ function costOf(categorySourceId: string): Cost {
 }
 
 describe('支出类别只包含支出预设', () => {
-  it('新库的支出类别恰好是 停车 / 高速 / 保险 / 洗车', () => {
+  it('新库的支出类别恰好是 停车 / 高速 / 保险 / 洗车 / 杂费', () => {
     const names = listSpendCategories(setup()).map(c => c.name);
-    expect(names).toEqual(['停车', '高速', '保险', '洗车']);
+    expect(names).toEqual(['停车', '高速', '保险', '洗车', '杂费']);
   });
 
   it('支出类别里不出现 加油 / 充电 / 保养 / 维修', () => {
@@ -258,13 +258,13 @@ describe('复审修复：排序不得与隐藏的系统预设交换', () => {
   it('可见预设下移一位，只与相邻的可见预设交换', () => {
     const s = setup();
     const names = () => listSpendCategories(s).map(c => c.name);
-    expect(names()).toEqual(['停车', '高速', '保险', '洗车']);
+    expect(names()).toEqual(['停车', '高速', '保险', '洗车', '杂费']);
 
     const insurance = listSpendCategories(s).find(c => c.name === '保险')!;
     expect(moveCategoryBy(s, insurance.sourceId, -1)).toBe(true);
 
     // 修复前：兄弟集含系统预设，会与看不见的行交换，界面纹丝不动
-    expect(names()).toEqual(['停车', '保险', '高速', '洗车']);
+    expect(names()).toEqual(['停车', '保险', '高速', '洗车', '杂费']);
   });
 
   it('可见预设上移到底后不再变化（不会挪到系统预设位置）', () => {
@@ -275,14 +275,15 @@ describe('复审修复：排序不得与隐藏的系统预设交换', () => {
       '停车',
       '高速',
       '保险',
-      '洗车'
+      '洗车',
+      '杂费'
     ]);
   });
 
   it('最后一个可见预设继续下移应返回 false（不能与隐藏的系统预设交换）', () => {
     const s = setup();
-    const last = listSpendCategories(s)[3];
-    expect(last.name).toBe('洗车');
+    const last = listSpendCategories(s)[4];
+    expect(last.name).toBe('杂费');
 
     // 修复前：兄弟集含系统预设，会与「加油」交换 → 返回 true 但界面纹丝不动
     expect(moveCategoryBy(s, last.sourceId, 1)).toBe(false);
@@ -290,7 +291,8 @@ describe('复审修复：排序不得与隐藏的系统预设交换', () => {
       '停车',
       '高速',
       '保险',
-      '洗车'
+      '洗车',
+      '杂费'
     ]);
   });
 
@@ -428,7 +430,8 @@ describe('支出预设只初始化一次，之后完全交给用户', () => {
       '停车',
       '高速',
       '保险',
-      '洗车'
+      '洗车',
+      '杂费'
     ]);
 
     // 删掉一个，再启动就不会回来了

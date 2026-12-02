@@ -121,9 +121,9 @@ describe('cost.service 类别排序', () => {
     const { adapter } = setup();
     const a = addCategory(adapter, '快递费', 'p');
     const b = addCategory(adapter, '过路费', 'ticket');
-    // 4 个支出预设占 0-3，新增从 4 开始（同一序列编号）
-    expect(a.sortOrder).toBe(4);
-    expect(b.sortOrder).toBe(5);
+    // 5 个支出预设占 0-4，新增从 5 开始（同一序列编号）
+    expect(a.sortOrder).toBe(5);
+    expect(b.sortOrder).toBe(6);
 
     moveCategory(adapter, a.sourceId, 'down');
     let names = listCategories(adapter)
@@ -146,7 +146,7 @@ describe('cost.service 类别排序', () => {
         .filter(c => !c.presetType)
         .map(c => c.name);
 
-    expect(spendNames()).toEqual(['停车', '高速', '保险', '洗车', '快递费']);
+    expect(spendNames()).toEqual(['停车', '高速', '保险', '洗车', '杂费', '快递费']);
 
     // 首项上移无效果
     const first = listCategories(adapter).filter(c => !c.presetType)[0];
@@ -154,7 +154,7 @@ describe('cost.service 类别排序', () => {
 
     // 合并分组后预设与自定义同属一个序列：自定义项上移会与预设交换
     expect(moveCategory(adapter, a.sourceId, 'up')).toBe(true);
-    expect(spendNames()).toEqual(['停车', '高速', '保险', '快递费', '洗车']);
+    expect(spendNames()).toEqual(['停车', '高速', '保险', '洗车', '快递费', '杂费']);
 
     // 末项下移无效果
     const last = listCategories(adapter).filter(c => !c.presetType).slice(-1)[0];
@@ -261,7 +261,7 @@ describe('cost.service 批量拖动换位（R-12）', () => {
 
     // 整个支出序列的 sortOrder 连续（0..n-1），不只是自定义那一段
     const spend = listCategories(adapter).filter(c => !c.presetType);
-    expect(spend.map(c => c.sortOrder)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(spend.map(c => c.sortOrder)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it('拖到边界外只移动到端点，不产生越界', () => {

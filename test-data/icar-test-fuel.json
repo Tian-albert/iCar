@@ -145,6 +145,19 @@
         "sortOrder": 103
       },
       {
+        "sourceId": "mp:category:杂费",
+        "sourcePlatform": "mp",
+        "createdAt": 1767232800000,
+        "updatedAt": 1767232800000,
+        "deleted": false,
+        "name": "杂费",
+        "icon": "ticket",
+        "isPreset": true,
+        "presetType": "",
+        "visible": true,
+        "sortOrder": 4
+      },
+      {
         "sourceId": "mp:category:改装",
         "sourcePlatform": "mp",
         "createdAt": 1767319200000,
@@ -155,7 +168,7 @@
         "isPreset": false,
         "presetType": "",
         "visible": true,
-        "sortOrder": 4
+        "sortOrder": 5
       }
     ],
     "maintains": [

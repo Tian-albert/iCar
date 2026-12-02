@@ -319,6 +319,33 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
     });
   });
 
+  /**
+   * 2025 年的加油基线：让「今年油耗跟去年比」真的有去年可算。
+   *
+   * 之前去年只有保险/高速/停车，没有任何里程记录，
+   * 去年油耗、电耗、每公里成本全部算不出来。
+   */
+  const lastYearRefuels: Array<[number, number, number, number]> = [
+    // [月, 日, 里程, 升]
+    [2, 15, 4200, 50],
+    [5, 15, 6000, 52],
+    [8, 15, 7800, 55],
+    [11, 15, 8800, 50]
+  ];
+  lastYearRefuels.forEach(([month, day, mileage, volume]) => {
+    saveRefuel(storage, {
+      carSourceId: crv.sourceId,
+      fuelDate: new Date(2025, month - 1, day, 12, 0, 0, 0).getTime(),
+      makeMileages: mileage,
+      unitPrice: 7.62,
+      volume,
+      actualPayAmount: null,
+      isFull: true,
+      isLowFuel: false,
+      remark: ''
+    });
+  });
+
   // 国庆自驾的加油：**固定日期**，不能靠 daysAgo(60)（会随评测日期漂移）
   saveRefuel(storage, {
     carSourceId: crv.sourceId,
@@ -356,6 +383,30 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
     });
   });
 
+  // P7 的 2025 年充电基线：去年电耗同比用
+  const p7LastYear: Array<[number, number, number]> = [
+    [2, 15, 12000],
+    [5, 15, 14000],
+    [8, 15, 16000],
+    [11, 15, 18000]
+  ];
+  p7LastYear.forEach(([month, day, mileage]) => {
+    saveRefuel(storage, {
+      carSourceId: p7.sourceId,
+      fuelDate: new Date(2025, month - 1, day, 12, 0, 0, 0).getTime(),
+      makeMileages: mileage,
+      unitPrice: 1.15,
+      volume: 65,
+      actualPayAmount: null,
+      isFull: true,
+      isLowFuel: false,
+      energyType: 'ev',
+      chargeBeforePercent: 20,
+      chargeAfterPercent: 100,
+      remark: '家充桩'
+    });
+  });
+
   // ---------- 混动车：加油 4 次 + 充电 1 次（同一辆车两种能量并存） ----------
   const tangRefuels: Array<[number, number]> = [
     [150, 9300],
@@ -377,6 +428,28 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
       remark: ''
     });
   });
+  // 唐 DM-i 的 2025 年加油基线
+  const tangLastYear: Array<[number, number, number]> = [
+    [3, 15, 3000],
+    [6, 15, 5500],
+    [9, 15, 8000],
+    [12, 15, 9000]
+  ];
+  tangLastYear.forEach(([month, day, mileage]) => {
+    saveRefuel(storage, {
+      carSourceId: tang.sourceId,
+      fuelDate: new Date(2025, month - 1, day, 12, 0, 0, 0).getTime(),
+      makeMileages: mileage,
+      unitPrice: 7.62,
+      volume: 40,
+      actualPayAmount: null,
+      isFull: true,
+      isLowFuel: false,
+      energyType: 'fuel',
+      remark: ''
+    });
+  });
+
   saveRefuel(storage, {
     carSourceId: tang.sourceId,
     fuelDate: daysAgo(20),
@@ -528,6 +601,9 @@ function seedDemoData(storage: StorageAdapter): Record<string, string[]> {
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: toll, amount: 68, costDate: atMonth(0, 9), remark: '去机场' });
   saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: wash, amount: 45, costDate: atMonth(0, 14), remark: '' });
   saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: parking, amount: 12, costDate: atMonth(0, 6), remark: '公司楼下车库' });
+
+  // 近期第二笔停车：让「最近半个月停车记录」至少有两笔可核对
+  saveCost(storage, { carSourceId: p7.sourceId, categorySourceId: parking, amount: 12, costDate: daysAgo(10), remark: '公司楼下车库' });
 
   // 上月
   saveCost(storage, { carSourceId: crv.sourceId, categorySourceId: parking, amount: 22, costDate: atMonth(-1, 5), remark: '' });

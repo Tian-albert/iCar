@@ -24,7 +24,7 @@ async function updateCar(args = {}) {
         return {
             isError: true,
             content: [{ type: 'text', text: '用户还没有添加车辆，没有可修改的对象。请引导先在「车辆」页添加车辆。' }],
-            handoff: () => ({ query: 'rangeType=all', payload: { carCount: 0 } })
+            handoff: () => ({ query: 'ask=1', payload: { question: 'no-car', action: 'add-car' } })
         };
     }
     const { car, reason } = (0, store_1.resolveCarStrict)(cars, args.carName || '');
@@ -32,7 +32,7 @@ async function updateCar(args = {}) {
         const names = (0, store_1.listCarNames)(cars, args.carName);
         const askHandoff = () => ({
             // landing 是 vehicle-detail，必须用 ask=1 让它转去车辆列表，
-            // 不能传 rangeType=all（详情页不认这个，会变成空详情）
+            // 不能传旧的区间参数（详情页不认，会变成空详情）
             query: 'ask=1',
             payload: {
                 carCount: cars.length,

@@ -139,7 +139,9 @@ async function addCost(args = {}) {
         [/停车费|洗车费|高速费/, /停车|洗车|高速/],
         [/保险/, /保险/],
         [/罚款|违章|罚单/, /罚款|违章/],
-        [/保养|机滤|机油|轮胎|配件|记录仪|维修|修理/, /保养|维修|配件/]
+        // 没有专属类别的车品/临时开销归「杂费」，备注写具体用途
+        [/记录仪|数码|车载|配件|其他| miscellaneous/i, /杂费/],
+        [/保养|机滤|机油|轮胎|维修|修理/, /保养|维修|配件/]
     ];
     let category = key ? spendCategories.find(c => c.name === key) : undefined;
     if (!category && key) {

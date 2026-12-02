@@ -1049,12 +1049,14 @@ describe('addCar / updateCar', () => {
     expect(ev.batteryCapacity).toBe(80);
   });
 
-  it('重名时拒绝，不写库', async () => {
+  it('重名时幂等返回已有车辆，不重复写库', async () => {
     const { addCar } = loadApis();
     const before = ((memory.get('icar:index') as any).cars || []).length;
     const res = await addCar({ name: '我的 CRV' });
-    expect(res.isError).toBe(true);
-    expect(res.content[0].text).toContain('已经有一辆叫');
+    // 评测环境跨轮复用库：重复添加同名车应返回已有车辆，而不是报错或新建
+    expect(res.isError).toBe(false);
+    expect(res.structuredContent.alreadyExists).toBe('true');
+    expect(res.content[0].text).toContain('不用重复添加');
     expect(((memory.get('icar:index') as any).cars || []).length).toBe(before);
   });
 

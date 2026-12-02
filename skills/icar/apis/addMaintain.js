@@ -101,7 +101,36 @@ async function addMaintain(args = {}) {
         };
     }
     const makeDate = parseDate(args.dateText, now);
-    const makeMileages = Number(args.mileage) > 0 ? Number(args.mileage) : car.mileages;
+    const hasMileage = Number(args.mileage) > 0;
+    /**
+     * 补录历史保养（明确日期早于今天）却没说里程时，**不能用当前里程顶替**。
+     *
+     * 否则上个月做的保养会被记成今天 16,000 km，剩余量直接错几千公里。
+     * 当前保养没给里程可以沿用车辆当前里程；历史补录必须追问。
+     */
+    const todayStart = new Date(now).setHours(0, 0, 0, 0);
+    if (args.dateText && makeDate < todayStart && !hasMileage) {
+        return {
+            isError: true,
+            content: [
+                {
+                    type: 'text',
+                    text: `这是补录 ${new Date(makeDate).toLocaleDateString('zh-CN')} 的保养，请先问用户「当时仪表盘多少公里」。没有当时里程就不能准确重置保养周期，不能用当前里程代替。`
+                }
+            ],
+            handoff: () => ({
+                query: 'ask=1',
+                payload: {
+                    carId: car.sourceId,
+                    carName: car.name,
+                    tab: 'maintain',
+                    question: 'need-historical-mileage',
+                    dateText: args.dateText
+                }
+            })
+        };
+    }
+    const makeMileages = hasMileage ? Number(args.mileage) : car.mileages;
     const handle = {
         sourceId: (0, id_1.genId)('maintain-handle'),
         sourcePlatform: 'mp',

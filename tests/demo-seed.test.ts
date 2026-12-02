@@ -202,7 +202,7 @@ describe('演示数据规格（评测集依赖这些非空能力）', () => {
     const mileage = cars.reduce((sum, car) => {
       const ms = storage
         .list<RefuelLog>('fuelRecords')
-        .filter(r => r.carSourceId === car.sourceId)
+        .filter(r => r.carSourceId === car.sourceId && new Date(r.fuelDate).getFullYear() === year)
         .map(r => r.makeMileages);
       return sum + (ms.length > 1 ? Math.max(...ms) - Math.min(...ms) : 0);
     }, 0);

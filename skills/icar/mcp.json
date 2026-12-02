@@ -208,7 +208,7 @@
           "pagePath": "pages/records/index"
         }
       },
-      "description": "记一笔日常支出（停车/高速/洗车/保险）。加油充电用 addRefuel，保养维修引导到保养页。金额必填，类别匹配不上会返回可选列表。",
+      "description": "记一笔日常支出（停车/高速/洗车/保险/杂费）。记录仪、数码配件等无专属类别的支出归「杂费」，备注写用途。加油充电用 addRefuel，保养维修引导到保养页。金额必填，类别匹配不上会返回可选列表。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -447,7 +447,7 @@
     },
     {
       "name": "addCar",
-      "description": "新增一辆车。重名会被拒绝，提醒用户加区分（年份/车主）。",
+      "description": "新增一辆车。同名或旧名车已存在则直接返回，不重复创建；购车日期传 initDate。",
       "_meta": {
         "ui": {
           "pagePath": "pages/vehicle-detail/index"
@@ -476,6 +476,10 @@
           "batteryCapacity": {
             "type": "number",
             "description": "电池容量 kWh，纯电或混动可传"
+          },
+          "initDate": {
+            "type": "string",
+            "description": "购车日期：2024-05-01 / 2024-05 / 2024年5月。不传按今天"
           }
         },
         "required": [
